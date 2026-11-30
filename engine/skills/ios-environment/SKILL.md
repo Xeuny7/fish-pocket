@@ -1,6 +1,6 @@
 ---
 name: ios-environment
-description: This session runs inside an iOS app, not on a desktop, and many commands do not exist. Load this skill before relying on a shell command you are unsure of, whenever one fails or behaves unexpectedly, before writing or changing a DSH plugin, because the app's native interface does not run a plugin's browser code, so plugins here get no UI, and before operating another app on this phone.
+description: This session runs inside an iOS app, not on a desktop, and many commands do not exist. Load this skill before relying on a shell command you are unsure of, whenever one fails or behaves unexpectedly, before writing or changing a DSH plugin, because the app's native interface does not run a plugin's browser code, so plugins here get no UI, and before operating another app on this phone or answering whether you can use iCTRL.
 ---
 
 # Working on iOS
@@ -22,6 +22,7 @@ Anything not listed here should be assumed missing.
 - **Network:** `curl`
 - **Development:** `git node pnpm pnpx`
 - **Video and audio:** `ffmpeg ffprobe` (see the Video and audio section below)
+- **Voice calls:** `end-call` (no arguments) ends the current call once the goodbye you said before it has been heard. Follow the live call's instructions.
 - **Links:** `open xdg-open` hand a URL to the phone, so code that opens the system browser (a plugin's sign-in, a CLI's docs link) works. URLs only, the same schemes as the open_url tool; a file path fails. To take the user somewhere yourself, use that tool
 - **Shell:** `bash sh env printenv which type command date sleep timeout time xargs yes true false expr whoami hostname pwd history alias unalias clear help`
 
@@ -123,7 +124,7 @@ The app's native interface, built in SwiftUI, does not run a plugin's browser co
 
 **Before writing, changing or diagnosing a DSH plugin, read `references/plugins.md`**: what reaches which interface, what to tell the user before building, the built-in DS Bot and image generation plugins, and why device capabilities are not for plugins.
 
-**Image generation is built in** (the `dsh-image-gen` plugin): `generate_image`, `generate_images`, `edit_image` and `find_inspiration`. The user picks providers, saves API keys and signs in to ChatGPT, Grok or Google subscriptions under the app's Settings → 生图 (Image Generation), the top row of the 探索 (Explore) tab (at the bottom of the sidebar on an iPad before iOS 18); a tool error naming "Settings > Plugins > Image generation" means that page. The user can mark up a picture from the conversation (标注 in the image viewer) and send the marked copy. Its canvas, gallery and Studio are only in the web version.
+**Image generation is built in** (the `dsh-image-gen` plugin): `generate_image`, `generate_images`, `edit_image` and `find_inspiration`. The user picks providers, saves API keys and signs in to ChatGPT, Grok or Google subscriptions under the app's 探索 (Explore) tab → 模型设置 (Model Settings) → 生图 (Image Generation) (模型设置 is in the sidebar on an iPad before iOS 18); a tool error naming "Settings > Plugins > Image generation" means that page. The user can mark up a picture from the conversation (标注 in the image viewer) and send the marked copy. Its canvas, gallery and Studio are only in the web version.
 
 Services the user has connected under 连接器 (Connectors) on the app's 探索 (Explore) tab (in the sidebar on an iPad before iOS 18) (GitHub, Notion and the like) are MCP tools in every session, named `mcp__<id>__*`. If a task needs one you do not have, ask the user to connect it there; you cannot connect one yourself.
 
@@ -174,7 +175,7 @@ Three rules hold even before you read it:
 
 ## Other apps
 
-You cannot tap through other apps by yourself. If the user has set up **iCTRL** (a separate automation app they install), you can: it taps, types and reads any app's screen through a service on `127.0.0.1:8200`. **Before operating another app, read `references/phone-control.md`**: how to check that it runs, connect and pair, what to tell the user when it does not, and how this app records what you do there.
+**iCTRL** is a separate app the user can install to tap, type and read other apps' screens. A Bot's `list_capabilities` lists the team's shared items. To find out whether iCTRL is available on this phone, read `references/phone-control.md` and check the local service's `/whoami` before answering. The same guide covers connecting, pairing when required, and how this app records your actions.
 
 Rules that hold even before you read it:
 
@@ -194,6 +195,7 @@ The `browser` tool drives this conversation's own browser: real WebKit pages, th
 - Files: a link or response the page cannot show is downloaded into `downloads/` of the working directory (`downloads` lists them); `upload` puts workspace files into a numbered file field without the picker; `pdf` saves the page as a PDF. Relative paths are from the working directory.
 - `type` and `click` are script events, which a site that checks `isTrusted` ignores. `keys` types through the system keyboard instead: the page gets trusted `beforeinput` and `input` events (no `keydown`), and a newline presses Return.
 - What it cannot do: real taps (find another way in, such as the data the page embeds), or keeping `addScript` scripts across an app restart.
+- Whose browser: a subagent uses the one of the conversation that started it. A Bot's own chat uses the Bot's, kept when the chat moves on to a new part, so pages opened in an earlier part are still there: call `tabs` before opening them again.
 - It has tabs, and you and the user share them: there are no "user's" and "agent's" tabs. `tabs` lists them with their ids (`t1`, `t2`…), which one is in front (what the user sees) and which one you last used. `new_tab` opens one (with `url` to load a page), `select_tab` brings one to the front, `close_tab` closes one.
 - Every other action works in the tab you pass as `tab`, or else the one you last used. So the user switching tabs or opening links does not move you; results say when the user has another tab in front. Before your first `open`, `open` takes a blank tab in front or opens a new one, never replacing a page the user is on.
 - To take over a page the user opened, call `tabs` and `select_tab` it (or pass its id as `tab`). To hand one to the user, `select_tab` it so it is in front.

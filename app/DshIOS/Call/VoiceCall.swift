@@ -186,6 +186,8 @@ final class VoiceCall {
     /// Something the screen says besides the conversation.
     enum Notice: Equatable {
         case reconnecting
+        /// The system took the audio (a phone call, Siri, an alarm); the call goes on after.
+        case paused
         case problem(String)
     }
 
@@ -231,6 +233,8 @@ final class VoiceCall {
     /// The last time the user was heard, or did something, or she was busy.
     @ObservationIgnored private var lastActivity = Date()
     @ObservationIgnored private var idleTimerWas = false
+    /// The system has the audio (a phone call, Siri, an alarm): nothing is heard or played.
+    @ObservationIgnored private var pausedBySystem = false
     /// What the user is saying, or said last (for the diagnostics).
     @ObservationIgnored private var heard = ""
 
@@ -248,6 +252,8 @@ final class VoiceCall {
     @ObservationIgnored private var lastUserText = ""
     @ObservationIgnored private var replyText = ""
     @ObservationIgnored private var speakable = SpeakableStream()
+    /// The model asked to hang up (`end-call`).
+    @ObservationIgnored private var farewell = CallFarewell()
 
     init(sessionId: String, botId: String?, title: String, app: AppModel) {
         self.sessionId = sessionId
@@ -316,6 +322,7 @@ final class VoiceCall {
                 }
             }
         }
+        audio.onPause = { [weak self] paused in Task { @MainActor in self?.setPaused(paused) } }
         self.audio = audio
         do {
             try await audio.start()
@@ -339,6 +346,30 @@ final class VoiceCall {
         Haptics.tap()
         teardown()
         CallCenter.shared.finished(self)
+    }
+
+    /// The model said goodbye and ran `end-call` (`CallHangUpProvider`): the call ends once what
+    /// she is saying has been heard, and nothing it writes after is spoken.
+    func endAfterSpeaking() {
+        guard !ended else { return }
+        log("asked to hang up after speaking")
+        guard farewell.ask(speaking: reply != nil) else {
+            // Nothing more of the answer is said: its speech ends with the goodbye.
+            if let reply, inTurn { synthesizer?.end(reply: reply) }
+            return
+        }
+        hangUpAfterGoodbye()
+    }
+
+    /// Her goodbye has been heard: the call ends as if she put the phone down, and so does the
+    /// rest of the turn.
+    private func hangUpAfterGoodbye() {
+        log("goodbye heard: hanging up")
+        if let session, session.running { Task { await session.cancel() } }
+        let reason = String(localized: "对方已挂断")
+        endReason = reason
+        app.showToast(reason)
+        hangUp()
     }
 
     private func fail(_ message: String) {
@@ -537,8 +568,9 @@ final class VoiceCall {
             hangUp()
             return
         }
-        // Only her silence counts: working on an answer or saying it is the call going on.
-        guard phase == .listening else {
+        // Only her silence counts: working on an answer or saying it is the call going on. Not
+        // while the system has paused the call, though: then she is not heard either.
+        guard phase == .listening || pausedBySystem else {
             lastActivity = now
             return
         }
@@ -612,6 +644,9 @@ final class VoiceCall {
             deliver(text)
         case .unstable:
             reconnectNotice?.cancel()
+            // Nothing is sent while the call is paused, and Volcengine may close the idle
+            // connection: that is not the network.
+            guard !pausedBySystem else { return }
             // A blip is not worth a word; a connection still down after two seconds is.
             reconnectNotice = Task { [weak self] in
                 try? await Task.sleep(for: .seconds(2))
@@ -631,6 +666,7 @@ final class VoiceCall {
     private func interrupt() {
         guard phase == .speaking || phase == .thinking else { return }
         log("interrupted while \(phase)")
+        farewell.cancel()
         stopSpeaking()
         if inTurn || armed, let session, session.running {
             Task { await session.cancel() }
@@ -639,6 +675,24 @@ final class VoiceCall {
         armed = false
         watchdog?.cancel()
         phase = .listening
+    }
+
+    /// The system took the audio for a while, or gave it back. Nobody can talk in between,
+    /// so the quiet before she asks whether anyone is there keeps counting: a call left
+    /// paused (a long phone call) still ends, as a quiet one would.
+    private func setPaused(_ value: Bool) {
+        guard !ended else { return }
+        log(value ? "paused by the system" : "resumed after the system")
+        pausedBySystem = value
+        noticeExpiry?.cancel()
+        reconnectNotice?.cancel()
+        if value {
+            notice = .paused
+        } else {
+            // The quiet counts again from the moment the call can hear.
+            lastActivity = Date()
+            if notice == .paused { notice = nil }
+        }
     }
 
     private func stopSpeaking() {
@@ -682,7 +736,7 @@ final class VoiceCall {
             speakable = SpeakableStream()
             watchdog?.cancel()
         case .text(let text):
-            guard inTurn, let synthesizer else { return }
+            guard inTurn, !farewell.asked, let synthesizer else { return }
             // Code is for reading, not for hearing: a fenced block stays in the conversation only.
             let spoken = speakable.take(text)
             guard !spoken.isEmpty else { return }
@@ -699,7 +753,8 @@ final class VoiceCall {
             log("turn ended, failed: \(failed), spoken: \(reply != nil)")
             inTurn = false
             if let reply {
-                synthesizer?.end(reply: reply)
+                // Asked to hang up, it was ended then.
+                if !farewell.asked { synthesizer?.end(reply: reply) }
             } else {
                 phase = .listening
                 if failed { show(.problem(String(localized: "这一轮出错了，详情在对话里"))) }
@@ -740,6 +795,11 @@ final class VoiceCall {
             show(.problem(String(localized: "语音合成出错：\(error.localizedDescription)")))
             if id == nil || id == reply {
                 reply = nil
+                // Nothing more of the goodbye will be heard.
+                if farewell.asked {
+                    hangUpAfterGoodbye()
+                    return
+                }
                 if unheard.values.allSatisfy({ $0 == 0 }) && !inTurn { phase = .listening }
             }
         }
@@ -756,6 +816,10 @@ final class VoiceCall {
         log("done speaking")
         reply = nil
         levels.output = 0
+        if farewell.asked {
+            hangUpAfterGoodbye()
+            return
+        }
         if !inTurn && !armed { phase = .listening }
     }
 

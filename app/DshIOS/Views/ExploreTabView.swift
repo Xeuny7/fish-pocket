@@ -14,7 +14,7 @@ struct ExploreTabView: View {
     @Binding var path: [Route]
     @State private var phoneControl = PhoneControlService()
     @State private var watch = WatchPairing.current
-    /// 设置 and the pages pushed from it wear the settings look, which a page takes from the stack
+    /// Settings and model settings use the settings appearance, as do pages pushed from them.
     /// it is in: put on just before 设置 is pushed, taken off once the stack is back at this page,
     /// which the look does not change. Never in the same update as a push: before iOS 26 the stack,
     /// shown again just after another tab, pushed 设置 a second time when its look changed with it.
@@ -28,17 +28,8 @@ struct ExploreTabView: View {
                 }
                 .groupedRow()
                 Section {
-                    settingsLink(.models, "模型", .models)
+                    settingsLink(.models, "模型设置", .models, detail: "账号、模型、语音、生图和访问模式")
                     settingsLink(.deskPet, "桌宠", .deskPet)
-                    // A button, not a link: the look goes on first and 设置 is pushed after it
-                    // (`openSettings`), so the chevron is drawn here as a link's would be.
-                    Button(action: openSettings) {
-                        label(Text("设置"), .settings, Text("访问权限、语音和外观"), status: nil) {
-                            Image(systemName: "chevron.forward").font(.footnote.weight(.semibold)).foregroundStyle(Palette.faint)
-                        }
-                    }
-                    .foregroundStyle(Palette.ink)
-                    .groupedRow()
                 } header: {
                     Text("常用设置").foregroundStyle(Palette.secondary)
                 }
@@ -72,6 +63,14 @@ struct ExploreTabView: View {
                     }
                     .foregroundStyle(Palette.ink)
                     row(.share, Text("分享 Fish Pocket"), .share, "海报、二维码或链接")
+                    // Shown when the service says so, and in Chinese only: the goods are sold in
+                    // mainland China and the page is in Chinese, so the words are not translated.
+                    if app.fishPocket.shopEntry && AppLinks.shopsHere {
+                        Link(destination: AppLinks.shop) {
+                            label(Text(verbatim: "实物小店"), .shop, Text(verbatim: "一碰就打开 App 的 NFC 卡片和挂件")) { leavesArrow }
+                        }
+                        .foregroundStyle(Palette.ink)
+                    }
                 } header: {
                     Text("其他").foregroundStyle(Palette.secondary)
                 }
@@ -96,10 +95,16 @@ struct ExploreTabView: View {
             .refreshable { await app.account.refreshDetails() }
             .navigationTitle("探索")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { open(.settings) } label: { Image(systemName: "gearshape") }
+                        .accessibilityLabel("设置")
+                }
+            }
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .account: AccountPage().settingsStyle()
-                case .models: ModelProvidersPage().settingsStyle()
+                case .models: ModelSettingsPage().settingsStyle()
                 case .schedules: SchedulesView(openSession: openSession.map { open in { open($0) } }).settingsStyle()
                 case .miniApps: MiniAppsPage()
                 case .plugins: PluginStoreView()
@@ -116,6 +121,7 @@ struct ExploreTabView: View {
             // The rows say whether iCTRL runs and whether the watch has the app; both change while
             // the user is in another app.
             .task { await phoneControl.refresh() }
+            .task { await app.fishPocket.loadAppOptions() }
             .task { await app.account.refreshDetails() }
             .onAppear { watch = WatchPairing.current }
             .onChange(of: scenePhase) { _, phase in
@@ -123,6 +129,7 @@ struct ExploreTabView: View {
                 watch = WatchPairing.current
                 Task { await phoneControl.refresh() }
                 if path.isEmpty { Task { await app.account.refreshDetails() } }
+                Task { await app.fishPocket.loadAppOptions() }
             }
         }
         .featurePage()
@@ -131,11 +138,11 @@ struct ExploreTabView: View {
         .inkTint()
     }
 
-    /// The look first, 设置 in the next update (`settingsLook`).
-    private func openSettings() {
+    /// The look first, 设置 or 模型设置 in the next update (`settingsLook`).
+    private func open(_ route: Route) {
         settingsLook = true
         // A second tap before it shows pushes nothing more.
-        DispatchQueue.main.async { if path.isEmpty { path.append(.settings) } }
+        DispatchQueue.main.async { if path.isEmpty { path.append(route) } }
     }
 
     /// Once signed in: computers online, offline, or the sign-in to renew. Before, the line under
@@ -164,10 +171,10 @@ struct ExploreTabView: View {
     }
 
     private func settingsLink(_ route: Route, _ title: LocalizedStringKey, _ icon: ExploreGlyph.Kind,
-                              status: String? = nil) -> some View {
+                              status: String? = nil, detail: LocalizedStringKey? = nil) -> some View {
         let selected = path.first == route
         return NavigationLink(value: route) {
-            entryLabel(Text(title), detail: nil, status: status, warns: false) {
+            entryLabel(Text(title), detail: detail.map { Text($0) }, status: status, warns: false) {
                 ExploreGlyph(kind: icon)
             } trailing: {
                 if selected {

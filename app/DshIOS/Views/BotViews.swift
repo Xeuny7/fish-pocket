@@ -462,11 +462,12 @@ struct BotHomeView: View {
             Section("私聊里说过的") {
                 ForEach(hits) { hit in
                     Button { pick(.bot(hit.botId)) } label: { hitRow(hit, team: team) }.buttonStyle(.plain)
+                        .listRowBackground(Color.clear)
                 }
             }
         }
         if botList.isEmpty && roomList.isEmpty && hits.isEmpty {
-            Section { Text("没有找到「\(query)」").font(.footnote).foregroundStyle(Palette.secondary) }
+            Section { Text("没有找到「\(query)」").font(.footnote).foregroundStyle(Palette.secondary).listRowBackground(Color.clear) }
         }
     }
 
@@ -489,6 +490,7 @@ struct BotHomeView: View {
                 Label("另一个 DSH 正在管理这支团队，这里暂时只能看。", systemImage: "lock")
                     .font(.footnote).foregroundStyle(Palette.waiting)
                     .accessibilityHint(reason)
+                    .listRowBackground(Color.clear)
             }
         }
         if !entries.isEmpty { Section {
@@ -508,6 +510,7 @@ struct BotHomeView: View {
                 }
                 .font(.footnote)
                 .foregroundStyle(Palette.secondary)
+                .listRowBackground(Color.clear)
             }
         }
     }

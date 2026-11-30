@@ -3,12 +3,15 @@ import SwiftUI
 /// The 探索 page's own icons: a small scene in ink lines with one piece in the spot color, the
 /// piece that says what the entry does: the part being plugged in, the node that is lit, the
 /// phone in front of the computer. The shared spot color keeps the accents consistent.
+/// The Fish Pocket account page uses the same pen.
 ///
 /// Every icon is drawn on a 38-point grid and scaled to `size`.
 struct ExploreGlyph: View {
     enum Kind {
-        case models, deskPet, miniApps, plugins, connectors, schedules, phoneControl, remote, watch, shortcuts, web, share, settings
+        case models, deskPet, miniApps, plugins, connectors, schedules, phoneControl, remote, watch, shortcuts, web, share, settings, shop
         case rate, site, feedback, wechat, discord, follow
+        /// What Fish Pocket credits are spent on.
+        case chat, imageGen, voice
     }
 
     let kind: Kind
@@ -32,12 +35,16 @@ struct ExploreGlyph: View {
             case .web: pen.web()
             case .share: pen.share()
             case .settings: pen.settings()
+            case .shop: pen.shop()
             case .rate: pen.rate()
             case .site: pen.site()
             case .feedback: pen.feedback()
             case .wechat: pen.wechat()
             case .discord: pen.discord()
             case .follow: pen.follow()
+            case .chat: pen.chat()
+            case .imageGen: pen.imageGen()
+            case .voice: pen.voice()
             }
         }
         .frame(width: size, height: size)
@@ -183,6 +190,18 @@ private struct Pen {
         fill(dot(14, 26, 4.8))
     }
 
+    /// A card with an NFC chip in it, and the tap it answers.
+    mutating func shop() {
+        stroke(box(4, 9, 23, 20, 4))
+        stroke(lines([(9, 23), (15, 23)]))
+        context.stroke(Path { path in
+            path.addArc(center: CGPoint(x: 26, y: 19), radius: 5.5, startAngle: .degrees(-50), endAngle: .degrees(50), clockwise: false)
+            path.move(to: CGPoint(x: 32.4, y: 11.3))
+            path.addArc(center: CGPoint(x: 26, y: 19), radius: 10, startAngle: .degrees(-50), endAngle: .degrees(50), clockwise: false)
+        }, with: spot, style: StrokeStyle(lineWidth: 2.2, lineCap: .round))
+        fill(box(9, 14, 7, 5.5, 1.6))
+    }
+
     /// A tray, and what leaves it.
     mutating func share() {
         stroke(Path { path in
@@ -276,5 +295,38 @@ private struct Pen {
         })
         context.stroke(lines([(30, 5), (30, 17)], [(24, 11), (36, 11)]), with: spot,
                        style: StrokeStyle(lineWidth: 2.6, lineCap: .round))
+    }
+
+    /// A bubble with a reply in it, its last word still coming.
+    mutating func chat() {
+        stroke(Path { path in
+            path.move(to: CGPoint(x: 13, y: 27))
+            path.addLine(to: CGPoint(x: 10, y: 32.5))
+            path.addLine(to: CGPoint(x: 19, y: 27))
+            path.addLine(to: CGPoint(x: 28, y: 27))
+            path.addArc(tangent1End: CGPoint(x: 33, y: 27), tangent2End: CGPoint(x: 33, y: 22), radius: 5)
+            path.addLine(to: CGPoint(x: 33, y: 11))
+            path.addArc(tangent1End: CGPoint(x: 33, y: 6), tangent2End: CGPoint(x: 28, y: 6), radius: 5)
+            path.addLine(to: CGPoint(x: 10, y: 6))
+            path.addArc(tangent1End: CGPoint(x: 5, y: 6), tangent2End: CGPoint(x: 5, y: 11), radius: 5)
+            path.addLine(to: CGPoint(x: 5, y: 22))
+            path.addArc(tangent1End: CGPoint(x: 5, y: 27), tangent2End: CGPoint(x: 10, y: 27), radius: 5)
+            path.closeSubpath()
+        })
+        stroke(lines([(11, 13.5), (27, 13.5)], [(11, 19.5), (19, 19.5)]))
+        fill(box(21.5, 17, 5, 5, 1.4))
+    }
+
+    /// A picture: hills, and the sun over them.
+    mutating func imageGen() {
+        stroke(box(4.5, 7, 29, 24, 5))
+        stroke(lines([(5, 26.5), (14, 18), (20, 23.5), (24, 20), (33, 27.5)]))
+        fill(dot(24.5, 14, 3.6))
+    }
+
+    /// A sound wave, its loudest moment lit.
+    mutating func voice() {
+        stroke(lines([(7, 16), (7, 22)], [(13, 12), (13, 26)], [(25, 12), (25, 26)], [(31, 16), (31, 22)]))
+        fill(box(16.8, 6, 4.4, 26, 2.2))
     }
 }

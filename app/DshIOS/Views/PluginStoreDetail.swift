@@ -473,7 +473,7 @@ struct StoreInstallConfirm: View {
             confirmation
                 .padding(20)
                 .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { LayoutLoopGuard.tick("PluginStoreDetail.height"); height = $0 }
         }
         .scrollBounceBehavior(.basedOnSize)
         .presentationBackground(Palette.background)
