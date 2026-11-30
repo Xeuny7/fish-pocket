@@ -39,7 +39,7 @@ struct ModelPicker: View {
                 HStack(spacing: 6) {
                     Text(context.modelName(model)).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
                         .lineLimit(1).minimumScaleFactor(0.85).truncationMode(.middle)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                 }
                 if let effort = context.effortName(model) {
                     Text(effort).font(.caption2).foregroundStyle(Palette.secondary).lineLimit(1)
@@ -142,7 +142,7 @@ struct ModelSearchList: View {
                                 Text(choice.name).foregroundStyle(Palette.ink)
                                 if ModelPicker.is1017(choice) { Badge1017() }
                                 Spacer()
-                                if isCurrent(choice) { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                                if isCurrent(choice) { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
                             }
                         }
                     }
@@ -532,7 +532,7 @@ struct ComposerView: View {
             .overlay(alignment: .topTrailing) {
                 if tall {
                     Button { refocus = true; showEditor = true } label: {
-                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.footnote.weight(.medium)).foregroundStyle(Palette.secondary)
+                        Image(systemName: "arrow.up.left.and.arrow.down.right").font(.footnote.weight(.medium)).foregroundStyle(Palette.icon)
                             .hitTarget()
                     }
                     .padding(.top, -12)
@@ -613,7 +613,7 @@ struct ComposerView: View {
             refocus = focused
             showTray = true
         } label: {
-            Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.ink)
+            Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.icon)
                 .frame(width: 38, height: 38).background(Palette.control, in: Circle())
                 .hitTarget()
         }
@@ -735,7 +735,7 @@ struct ComposerView: View {
                 // The text field is only now coming back: focus it once it is on screen.
                 DispatchQueue.main.async { focused = true }
             } label: {
-                Image(systemName: "keyboard").font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.ink)
+                Image(systemName: "keyboard").font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.icon)
                     .frame(width: 38, height: 38).background(Palette.control, in: Circle())
                     .hitTarget()
             }
@@ -743,7 +743,7 @@ struct ComposerView: View {
             .holdHidden(voice.phase != .idle)
         } else if micOffered {
             Button(action: openVoice) {
-                Image(systemName: "wave.3.right").font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.ink)
+                Image(systemName: "wave.3.right").font(.system(size: 15, weight: .medium)).foregroundStyle(Palette.icon)
                     .frame(width: 38, height: 38).background(Palette.control, in: Circle())
                     .hitTarget()
             }

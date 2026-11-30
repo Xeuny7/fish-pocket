@@ -392,7 +392,7 @@ struct TimeZonePicker: View {
             HStack {
                 Text(item.label).foregroundStyle(Palette.ink)
                 Spacer()
-                if item.zones.contains(selection) { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                if item.zones.contains(selection) { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
             }
         }
         .groupedRow()

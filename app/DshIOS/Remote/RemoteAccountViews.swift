@@ -28,7 +28,7 @@ private struct RemoteSignInPage: View {
         List {
             Section {
                 VStack(alignment: .leading, spacing: 10) {
-                    Image(systemName: "laptopcomputer.and.iphone").font(.system(size: 34)).foregroundStyle(Palette.ink)
+                    Image(systemName: "laptopcomputer.and.iphone").font(.system(size: 34)).foregroundStyle(Palette.icon)
                     Text("在手机上管电脑里的智能体").font(.title3.weight(.semibold))
                     Text("电脑上的 Codex、Claude Code 和 DeepSeek Harness 在干什么，这里都能看到：跟进进度、接着聊、回应审批和提问、随时打断。")
                         .font(.subheadline)
@@ -361,7 +361,7 @@ private struct RemoteDevicesList: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    Image(systemName: "person.crop.circle").font(.title2).foregroundStyle(Palette.secondary)
+                    Image(systemName: "person.crop.circle").font(.title2).foregroundStyle(Palette.icon)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(remote.account?.name ?? "").font(.callout.weight(.medium)).foregroundStyle(Palette.ink)
                         Text(remote.account?.server.host ?? "").font(.caption).foregroundStyle(Palette.secondary)
@@ -457,7 +457,7 @@ private struct RemoteDevicesList: View {
                     Button { name = device.name; renaming = device } label: { Label("重命名", systemImage: "pencil") }
                     Button(role: .destructive) { removing = device } label: { Label("移除电脑", systemImage: "trash") }
                 } label: {
-                    Image(systemName: "ellipsis").foregroundStyle(Palette.secondary).hitTarget()
+                    Image(systemName: "ellipsis").foregroundStyle(Palette.icon).hitTarget()
                 }
                 .confirmationDialog(Text("移除「\(device.name)」？"), isPresented: Binding(get: { removing?.id == device.id }, set: { if !$0 { removing = nil } }), titleVisibility: .visible) {
                     Button("移除电脑", role: .destructive) {

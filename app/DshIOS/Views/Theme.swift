@@ -28,6 +28,12 @@ enum Palette {
     static let waiting = Color("StatusWaiting")
     /// The one color of the drawn icons on 探索: the piece of each that says what it does.
     static let spot = Color("Spot")
+    /// Blue for app controls and symbols on both light and dark surfaces.
+    static let icon = Color(uiColor: UIColor { traits in
+        traits.userInterfaceStyle == .dark
+            ? UIColor(red: 0.67, green: 0.77, blue: 1, alpha: 1)
+            : UIColor(red: 0.17, green: 0.32, blue: 0.69, alpha: 1)
+    })
     static let addedBackground = Color("DiffAddBackground")
     static let added = Color("DiffAddText")
     static let removedBackground = Color("DiffDeleteBackground")
@@ -283,8 +289,8 @@ extension ToggleStyle where Self == AppSwitchStyle {
 }
 
 extension View {
-    /// The app's ink for what can be tapped, keeping the switches green (`AppSwitchStyle`).
-    func inkTint() -> some View { tint(Palette.ink).toggleStyle(.appSwitch) }
+    /// App actions share the adaptive blue. Switches keep their own on/off appearance.
+    func inkTint() -> some View { tint(Palette.icon).toggleStyle(.appSwitch) }
 }
 
 /// The switch alone, for rows that lay out their own label (plugins).
@@ -429,25 +435,22 @@ private struct GroupedRowStyle: ViewModifier {
     @Environment(\.botSettingsContrast) private var botContrast
     var highlighted: Bool
 
+    @ViewBuilder
     func body(content: Content) -> some View {
-        content
-            // The native list also masks its first and last rows to the section shape.
-            // Keep the custom outline inside that mask on every side.
-            .listRowBackground(
-                Group {
-                    if botContrast {
-                        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        FeaturePanel(cornerRadius: 14, fill: highlighted ? BotSettingsColor.selected : BotSettingsColor.surface)
-                            .overlay { shape.strokeBorder(BotSettingsColor.edge, lineWidth: 1) }
-                    } else {
-                        FeaturePanel(cornerRadius: 14, fill: highlighted ? Palette.control : Palette.grouped)
-                    }
-                }
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
-                .accessibilityHidden(true)
-            )
-            .listRowSeparator(.hidden)
+        if botContrast {
+            content
+                .listRowBackground(highlighted ? BotSettingsColor.selected : BotSettingsColor.surface)
+                .listRowSeparatorTint(BotSettingsColor.edge.opacity(0.22))
+        } else {
+            content
+                .listRowBackground(
+                    FeaturePanel(cornerRadius: 14, fill: highlighted ? Palette.control : Palette.grouped)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 4)
+                        .accessibilityHidden(true)
+                )
+                .listRowSeparator(.hidden)
+        }
     }
 }
 
@@ -745,7 +748,7 @@ struct DrawerButton: View {
     var body: some View {
         Button(action: action) {
             DrawerGlyph()
-                .stroke(Palette.ink, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
+                .stroke(Palette.icon, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
                 .frame(width: 22, height: 22)
         }
         .accessibilityLabel("打开侧边栏")

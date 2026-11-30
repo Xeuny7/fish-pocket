@@ -104,7 +104,7 @@ struct AppIconPage: View {
                     .accessibilityHidden(true)
                 Text(choice.title).foregroundStyle(Palette.ink)
                 Spacer()
-                if choice == current { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                if choice == current { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
             }
             .contentShape(.rect)
         }

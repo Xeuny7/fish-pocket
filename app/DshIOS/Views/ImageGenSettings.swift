@@ -833,7 +833,7 @@ struct ImageGenProviderPage: View {
                             HStack {
                                 Text(id).font(.subheadline.monospaced()).foregroundStyle(Palette.ink).lineLimit(1)
                                 Spacer()
-                                if draft.model == id { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                                if draft.model == id { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
                             }
                         }
                     }

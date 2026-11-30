@@ -70,7 +70,7 @@ struct CandidatePanel: View {
                     HStack {
                         Text("全部").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon)
                     }
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
@@ -201,7 +201,7 @@ struct CandidateRowView: View {
         HStack(spacing: 0) {
             Button { pick(row.candidate) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: row.icon).font(.footnote).foregroundStyle(Palette.secondary).frame(width: 18)
+                    Image(systemName: row.icon).font(.footnote).foregroundStyle(Palette.icon).frame(width: 18)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(row.title).font(.subheadline).foregroundStyle(Palette.ink).lineLimit(1)
                         if let detail = row.detail {
@@ -219,7 +219,7 @@ struct CandidateRowView: View {
             .buttonStyle(.plain)
             if let drill = row.drill {
                 Button { descend(drill) } label: {
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon)
                         .hitTarget()
                 }
                 .buttonStyle(.plain)

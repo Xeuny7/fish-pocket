@@ -177,7 +177,7 @@ private struct InstallForm: View {
                                 Text("选择插件所在的文件夹，App 会复制一份再安装").font(.caption).foregroundStyle(Palette.secondary)
                             }
                         } icon: {
-                            Image(systemName: "folder").foregroundStyle(Palette.ink)
+                            Image(systemName: "folder").foregroundStyle(Palette.icon)
                         }
                         Spacer()
                         if copying { ProgressView().controlSize(.small) }
@@ -294,7 +294,7 @@ private struct InstallRegistryPage: View {
                     HStack {
                         Text("自定义地址").foregroundStyle(Palette.ink)
                         Spacer()
-                        if custom { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                        if custom { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
                     }
                 }
                 if custom {
@@ -331,7 +331,7 @@ private struct InstallRegistryPage: View {
                     if name.host != name.name { Text(name.host).font(.caption).foregroundStyle(Palette.secondary) }
                 }
                 Spacer()
-                if task.registry == choice { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                if task.registry == choice { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
             }
         }
     }

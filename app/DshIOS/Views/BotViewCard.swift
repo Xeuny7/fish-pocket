@@ -23,7 +23,7 @@ struct BotViewCard: View {
                 Button {
                     Task { await app.botTeam.dismissView(of: bot) }
                 } label: {
-                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon)
                 }
                 .buttonStyle(.plain)
                 .hitTarget(32)
@@ -233,7 +233,7 @@ struct BotViewBody: View {
                         }
                     }
                 } label: {
-                    Image(systemName: "ellipsis").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary).hitTarget(32)
+                    Image(systemName: "ellipsis").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon).hitTarget(32)
                 }
                 .accessibilityLabel("图表操作")
             }

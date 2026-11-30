@@ -27,7 +27,7 @@ struct BotIMPage: View {
                         HStack {
                             Text(platform.name).foregroundStyle(Palette.ink)
                             Spacer()
-                            Image(systemName: "plus").foregroundStyle(Palette.secondary)
+                            Image(systemName: "plus").foregroundStyle(Palette.icon)
                         }
                     }
                 }

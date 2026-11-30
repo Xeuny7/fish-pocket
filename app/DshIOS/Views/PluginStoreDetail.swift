@@ -548,7 +548,7 @@ struct StoreWebUINote: View {
 
     var body: some View {
         HStack(alignment: compact ? .center : .top, spacing: 10) {
-            Image(systemName: "info.circle").font(.subheadline).foregroundStyle(Palette.secondary)
+            Image(systemName: "info.circle").font(.subheadline).foregroundStyle(Palette.icon)
             if compact {
                 Text("插件自带的界面不会在 App 里显示，可在网页版中查看。")
                     .font(.footnote)
@@ -591,7 +591,7 @@ struct PluginAskRow: View {
             app.ask(question())
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: "sparkles").font(.body).foregroundStyle(Palette.ink)
+                Image(systemName: "sparkles").font(.body).foregroundStyle(Palette.icon)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("询问 AI").font(.callout.weight(.medium)).foregroundStyle(Palette.ink)
                     Text(caption).font(.footnote).foregroundStyle(Palette.secondary).multilineTextAlignment(.leading)

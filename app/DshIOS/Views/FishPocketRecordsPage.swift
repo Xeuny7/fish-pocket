@@ -143,7 +143,7 @@ struct FishPocketRecordsPage: View {
         } label: {
             Image(systemName: icon)
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 32, height: 32)
                 .background(Palette.control, in: Circle())
                 .hitTarget()

@@ -23,7 +23,7 @@ struct PhoneRecordingCards: View {
 
     private func row(_ recording: PhoneRecorder.Recording) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "play.rectangle").font(.body).foregroundStyle(Palette.secondary)
+            Image(systemName: "play.rectangle").font(.body).foregroundStyle(Palette.icon)
             VStack(alignment: .leading, spacing: 2) {
                 Text("操作录像").font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink)
                 Text("\(Duration.seconds(recording.duration).formatted(.time(pattern: .minuteSecond))) · 在其他 App 里的操作")

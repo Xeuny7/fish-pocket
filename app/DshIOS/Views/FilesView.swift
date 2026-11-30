@@ -121,13 +121,13 @@ struct DirectoryView: View {
     /// A control beside the path. The workbench hides the navigation bar on its root, so these
     /// sit in the list, not in a toolbar.
     private func tool(_ symbol: String) -> some View {
-        Image(systemName: symbol).font(.subheadline).foregroundStyle(Palette.ink)
+        Image(systemName: symbol).font(.subheadline).foregroundStyle(Palette.icon)
             .frame(width: 44, height: 36).contentShape(Rectangle())
     }
 
     private func row(_ entry: (name: String, type: String, size: Int?), _ child: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: entry.type == "directory" ? "folder" : "doc").foregroundStyle(Palette.secondary).frame(width: 20)
+            Image(systemName: entry.type == "directory" ? "folder" : "doc").foregroundStyle(Palette.icon).frame(width: 20)
             Text(entry.name).font(.callout).lineLimit(1).truncationMode(.middle)
             Spacer(minLength: 8)
             Group {
@@ -278,7 +278,7 @@ private struct WorkspaceSearchView: View {
         .overlay(alignment: .top) {
             if request.query.isEmpty {
                 VStack(spacing: 10) {
-                    Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Palette.ink)
+                    Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Palette.icon)
                     Text("按名称搜索整个工作区，带 / 时匹配路径").font(.subheadline).foregroundStyle(Palette.secondary)
                         .multilineTextAlignment(.center)
                 }
@@ -313,7 +313,7 @@ private struct WorkspaceSearchView: View {
                 Toggle("显示隐藏项", isOn: $showHidden)
                 Toggle("跳过 .gitignore 忽略的文件", isOn: $respectIgnore)
             } label: {
-                Image(systemName: "slider.horizontal.3").font(.subheadline).foregroundStyle(Palette.ink)
+                Image(systemName: "slider.horizontal.3").font(.subheadline).foregroundStyle(Palette.icon)
                     .frame(width: 44, height: 36).contentShape(Rectangle())
             }
             .accessibilityLabel("搜索设置")
@@ -358,7 +358,7 @@ private struct WorkspaceSearchView: View {
     /// The name, and under it the folder: the same name can match in many places.
     private func row(_ match: Match, marking needle: String) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: match.directory ? "folder" : "doc").foregroundStyle(Palette.secondary).frame(width: 20)
+            Image(systemName: match.directory ? "folder" : "doc").foregroundStyle(Palette.icon).frame(width: 20)
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.marked(match.name, needle)).font(.callout).lineLimit(1).truncationMode(.middle)
                 if !match.folder.isEmpty {

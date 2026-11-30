@@ -86,7 +86,7 @@ struct ShortcutsGuidePage: View {
                 HStack(alignment: .top, spacing: 14) {
                     Image(systemName: action.icon)
                         .font(.body)
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(Palette.icon)
                         .frame(width: 26)
                         .padding(.top, 1)
                     VStack(alignment: .leading, spacing: 2) {

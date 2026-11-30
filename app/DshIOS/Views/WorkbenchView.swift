@@ -268,7 +268,7 @@ private struct WorkbenchTerminal: View {
                 } label: { Label("关闭此终端", systemImage: "xmark") }
             }
         } label: {
-            Image(systemName: "rectangle.stack").font(.subheadline).foregroundStyle(Palette.ink)
+            Image(systemName: "rectangle.stack").font(.subheadline).foregroundStyle(Palette.icon)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .accessibilityLabel("终端列表")
@@ -398,7 +398,7 @@ private struct TerminalKeyBar<Menu: View>: View {
             } label: {
                 Image(systemName: keyboardUp ? "keyboard.chevron.compact.down" : "keyboard")
                     .font(.subheadline)
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(Palette.icon)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }

@@ -128,7 +128,7 @@ struct WorkRowLabel: View {
             if busy { ProgressView().controlSize(.mini) }
             Image(systemName: "chevron.right")
                 .font(.caption2.weight(.semibold))
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(Palette.icon)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 8)

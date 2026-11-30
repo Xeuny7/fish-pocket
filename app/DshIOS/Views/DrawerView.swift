@@ -203,7 +203,7 @@ struct DrawerView: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer(minLength: 8)
             Button { Haptics.tap(); openSearch() } label: {
-                Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                Image(systemName: "magnifyingglass").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.icon)
                     .frame(width: 44, height: 44)
                     .floatingGlass(in: Circle())
             }
@@ -232,7 +232,7 @@ struct DrawerView: View {
             .overlay(alignment: .top) {
                 if search.trimmingCharacters(in: .whitespaces).isEmpty {
                     VStack(spacing: 10) {
-                        Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Palette.ink)
+                        Image(systemName: "magnifyingglass").font(.title2).foregroundStyle(Palette.icon)
                         Text("搜索会话标题和消息内容").font(.subheadline).foregroundStyle(Palette.secondary)
                     }
                     .padding(.top, 96)
@@ -366,7 +366,7 @@ struct DrawerView: View {
     private var modelSettingsRow: some View {
         Button { Haptics.tap(); app.modelSettingsRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "cpu").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "cpu").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("模型设置").font(.subheadline).foregroundStyle(Palette.ink)
                 Spacer()
                 Text("账号、模型、语音、生图和访问模式").font(.footnote).foregroundStyle(Palette.secondary)
@@ -384,7 +384,7 @@ struct DrawerView: View {
     private var pluginsRow: some View {
         Button { Haptics.tap(); app.pluginStoreRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "puzzlepiece.extension").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "puzzlepiece.extension").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("插件").font(.subheadline.weight(pluginsSelected ? .medium : .regular)).foregroundStyle(Palette.ink)
                 Spacer()
             }
@@ -408,7 +408,7 @@ struct DrawerView: View {
         let connected = team.status == .ready ? team.connectors.filter { $0["state"].string == "ready" }.count : 0
         return Button { Haptics.tap(); app.connectorsRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "point.3.connected.trianglepath.dotted").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "point.3.connected.trianglepath.dotted").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("连接器").font(.subheadline).foregroundStyle(Palette.ink)
                 Spacer()
                 Text(connected > 0 ? String(localized: "\(connected) 个已连接") : String(localized: "服务和本机能力")).font(.footnote).foregroundStyle(Palette.secondary)
@@ -444,7 +444,7 @@ struct DrawerView: View {
     private var phoneControlRow: some View {
         Button { Haptics.tap(); app.phoneControlRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "hand.tap").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "hand.tap").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("操控手机").font(.subheadline).foregroundStyle(Palette.ink)
                 Spacer()
                 if phoneControl.state == .running {
@@ -470,7 +470,7 @@ struct DrawerView: View {
     private var webRow: some View {
         Button { Haptics.tap(); app.webRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "globe").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "globe").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("网页版").font(.subheadline).foregroundStyle(Palette.ink)
                 Spacer()
                 Text("插件界面").font(.footnote).foregroundStyle(Palette.secondary)
@@ -488,7 +488,7 @@ struct DrawerView: View {
     private var shortcutsRow: some View {
         Button { Haptics.tap(); app.shortcutsRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "square.2.layers.3d").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "square.2.layers.3d").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("快捷指令").font(.subheadline).foregroundStyle(Palette.ink)
                 Spacer()
                 Text("Siri 和自动化").font(.footnote).foregroundStyle(Palette.secondary)
@@ -507,7 +507,7 @@ struct DrawerView: View {
     private var remoteControlRow: some View {
         Button { Haptics.tap(); app.remoteRequest = UUID() } label: {
             HStack(spacing: 12) {
-                Image(systemName: "laptopcomputer.and.iphone").font(.callout).foregroundStyle(Palette.ink).frame(width: 22)
+                Image(systemName: "laptopcomputer.and.iphone").font(.callout).foregroundStyle(Palette.icon).frame(width: 22)
                 Text("远程控制").font(.subheadline).foregroundStyle(Palette.ink)
                 Spacer()
                 Text(remoteControlNote).font(.footnote).foregroundStyle(remote.expired ? Palette.waiting : Palette.secondary)
@@ -614,7 +614,7 @@ struct DrawerView: View {
                 if app.account.signedIn {
                     AccountAvatar(url: app.account.profileValue?["avatarUrl"].string.flatMap(URL.init(string:)), size: 38)
                 } else {
-                    Image(systemName: "slider.horizontal.3").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Image(systemName: "slider.horizontal.3").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.icon)
                 }
             }
             .frame(width: 46, height: 46)

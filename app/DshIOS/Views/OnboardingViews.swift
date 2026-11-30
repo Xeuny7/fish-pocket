@@ -39,7 +39,7 @@ struct OnboardingKeySheet: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     Button { reveal.toggle() } label: {
-                        Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(Palette.secondary).frame(width: 32, height: 32)
+                        Image(systemName: reveal ? "eye.slash" : "eye").foregroundStyle(Palette.icon).frame(width: 32, height: 32)
                     }
                     .accessibilityLabel(reveal ? "隐藏密钥" : "显示密钥")
                 }

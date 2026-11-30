@@ -586,7 +586,7 @@ private struct NotificationCard: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "gift").font(.callout).foregroundStyle(Palette.ink)
+            Image(systemName: "gift").font(.callout).foregroundStyle(Palette.icon)
             VStack(alignment: .leading, spacing: 6) {
                 Text(notice.title).font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink)
                 if !notice.body.isEmpty {
@@ -607,7 +607,7 @@ private struct NotificationCard: View {
                 }
             }
             Spacer(minLength: 0)
-            Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary) }
+            Button(action: close) { Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon) }
                 .accessibilityLabel("关闭")
         }
         .padding(14)

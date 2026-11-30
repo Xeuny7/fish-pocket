@@ -99,7 +99,7 @@ struct AgentPresetsPage: View {
                         Text(description(preset) ?? String(localized: "暂无描述。")).font(.footnote).foregroundStyle(Palette.secondary).lineLimit(2)
                     }
                     Spacer(minLength: 0)
-                    if isDefault { Image(systemName: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Palette.ink) }
+                    if isDefault { Image(systemName: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Palette.icon) }
                 }
                 .padding(.vertical, 2)
                 .contentShape(Rectangle())
@@ -108,7 +108,7 @@ struct AgentPresetsPage: View {
             .disabled(broken)
             .accessibilityAddTraits(isDefault ? .isSelected : [])
             Button { reading = preset } label: {
-                Image(systemName: "info.circle").foregroundStyle(Palette.secondary).hitTarget()
+                Image(systemName: "info.circle").foregroundStyle(Palette.icon).hitTarget()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("查看 \(presetDisplayName(preset))")

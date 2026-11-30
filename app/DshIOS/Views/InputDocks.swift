@@ -58,7 +58,7 @@ struct ComposerStatusBar: View {
                         Text(waiting).font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink)
                         if !hasStatus {
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.up").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                            Image(systemName: "chevron.up").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                         }
                     }
                     .padding(.horizontal, 14)
@@ -96,7 +96,7 @@ struct ComposerStatusBar: View {
                         .hitTarget()
                 }
                 Button(action: open) {
-                    Image(systemName: "chevron.up").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.up").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                         .frame(minWidth: 36, minHeight: 40)
                         .contentShape(Rectangle())
                 }
@@ -255,7 +255,7 @@ struct ComposerStatusSheet: View {
                             StatusDot(state: .waiting)
                             Text(waiting).foregroundStyle(Palette.ink)
                             Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary)
+                            Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon)
                         }
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -338,7 +338,7 @@ private struct GoalSection: View {
             Button { draft = goal.objective; editing = true } label: { Label("编辑目标", systemImage: "pencil") }
             Button(role: .destructive) { confirmingClear = true } label: { Label("清除目标", systemImage: "trash") }
         } label: {
-            Image(systemName: "ellipsis").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondary)
+            Image(systemName: "ellipsis").font(.footnote.weight(.semibold)).foregroundStyle(Palette.icon)
                 .hitTarget()
         }
         .accessibilityLabel("目标操作")

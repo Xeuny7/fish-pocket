@@ -242,7 +242,7 @@ private struct TrayTile: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                Image(systemName: systemImage).font(.system(size: 22))
+                Image(systemName: systemImage).font(.system(size: 22)).foregroundStyle(enabled ? Palette.icon : Palette.faint)
                 // Four to a row: a longer word in another language shrinks a little rather than wraps.
                 Text(title).font(.footnote).lineLimit(1).minimumScaleFactor(0.8)
             }

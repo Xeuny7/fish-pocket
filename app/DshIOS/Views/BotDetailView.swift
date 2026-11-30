@@ -68,7 +68,6 @@ struct BotDetailView: View {
         .settingsStyle()
         .environment(\.botSettingsAccent, accent)
         .environment(\.botSettingsContrast, true)
-        .tint(BotSettingsColor.focus)
         .toggleStyle(BotSettingsSwitch())
     }
 
@@ -79,7 +78,7 @@ struct BotDetailView: View {
             Button { appearanceOpen = true } label: {
                 BotAvatar(bot: bot, size: 88, live: true, previewColor: BotInk.color(colorPreview))
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(BotSettingsColor.ink)
+                        Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.icon)
                             .frame(width: 28, height: 28).background(Palette.grouped, in: Circle())
                             .overlay(Circle().strokeBorder(BotSettingsColor.edge, lineWidth: 1))
                     }
@@ -102,20 +101,9 @@ struct BotDetailView: View {
     }
 
     private func row(_ title: LocalizedStringKey, _ icon: String, _ value: String = "") -> some View {
-        Label {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).foregroundStyle(BotSettingsColor.ink)
-                if !value.isEmpty { Text(value).font(.footnote).foregroundStyle(BotSettingsColor.detail) }
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: icon)
-                .foregroundStyle(BotSettingsColor.ink)
-                .frame(minWidth: 24)
-                .accessibilityHidden(true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .botSettingsControl()
+        SettingsRowLabel(title, icon: icon, value: value)
+            .frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+            .botSettingsControl()
     }
 
     @ViewBuilder

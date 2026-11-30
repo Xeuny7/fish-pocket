@@ -1363,7 +1363,7 @@ struct FloatingIcon: View {
         } label: {
             Image(systemName: systemName)
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 40, height: 40)
                 .background(Palette.background, in: Circle())
                 .overlay(Circle().strokeBorder(Palette.stroke))
@@ -1520,7 +1520,7 @@ private struct UserBubble: View {
                 }
                 if masked != nil {
                     Button { revealed.toggle() } label: {
-                        Image(systemName: revealed ? "eye.slash" : "eye").font(.caption).foregroundStyle(Palette.secondary).hitTarget()
+                        Image(systemName: revealed ? "eye.slash" : "eye").font(.caption).foregroundStyle(Palette.icon).hitTarget()
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(revealed ? "隐藏密钥" : "显示密钥")
@@ -1631,7 +1631,7 @@ struct AssistantTurnView: View {
                                 .frame(maxWidth: .infinity, alignment: .leading)
                             Image(systemName: "chevron.right")
                                 .font(.caption2.weight(.semibold))
-                                .foregroundStyle(Palette.secondary)
+                                .foregroundStyle(Palette.icon)
                                 .rotationEffect(.degrees(showWork ? 90 : 0))
                                 .accessibilityHidden(true)
                         }

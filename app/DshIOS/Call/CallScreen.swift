@@ -234,7 +234,7 @@ struct CallScreen: View {
             } label: {
                 Image(systemName: "chevron.down")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(Palette.icon)
                     .frame(width: 44, height: 44)
                     .callGlass(in: Circle())
                     .contentShape(Circle())

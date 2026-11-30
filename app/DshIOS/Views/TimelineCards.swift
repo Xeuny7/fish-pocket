@@ -203,7 +203,7 @@ struct CompactionNotice: View {
     var body: some View {
         FoldRow(enabled: card.summary != nil) {
             HStack(spacing: 8) {
-                Image(systemName: "archivebox").frame(width: 18).foregroundStyle(Palette.secondary)
+                Image(systemName: "archivebox").frame(width: 18).foregroundStyle(Palette.icon)
                 Text("上下文已压缩").font(.subheadline.weight(.medium))
                 Text(line).font(.subheadline).foregroundStyle(Palette.secondary).lineLimit(1)
             }

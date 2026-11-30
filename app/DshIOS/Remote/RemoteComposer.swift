@@ -103,7 +103,7 @@ struct RemoteComposer: View {
                 } label: { Label("指令", systemImage: "command") }
             }
         } label: {
-            Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.ink)
+            Image(systemName: "plus").font(.system(size: 17, weight: .medium)).foregroundStyle(Palette.icon)
                 .frame(width: 38, height: 38).background(Palette.control, in: Circle())
                 .hitTarget()
         }
@@ -150,11 +150,11 @@ struct RemoteComposer: View {
                             Image(uiImage: image).resizable().scaledToFill().frame(width: 28, height: 28)
                                 .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         } else {
-                            Image(systemName: "doc").foregroundStyle(Palette.secondary)
+                            Image(systemName: "doc").foregroundStyle(Palette.icon)
                         }
                         Text(file.name).font(.caption).foregroundStyle(Palette.ink).lineLimit(1).frame(maxWidth: 120)
                         Button { model.attachments.remove(at: index) } label: {
-                            Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary).hitTarget(30)
+                            Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon).hitTarget(30)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("移除 \(file.name)"))
@@ -171,7 +171,7 @@ struct RemoteComposer: View {
                             movie.progress?.cancel()
                             reading.removeAll { $0.id == movie.id }
                         } label: {
-                            Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary).hitTarget(30)
+                            Image(systemName: "xmark").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon).hitTarget(30)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("移除 \(String(localized: "视频"))"))

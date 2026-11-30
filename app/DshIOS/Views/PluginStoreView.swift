@@ -247,7 +247,7 @@ private struct StoreDiscoverPage: View {
 
     private var searchField: some View {
         HStack(spacing: 8) {
-            Image(systemName: "magnifyingglass").font(.subheadline).foregroundStyle(Palette.secondary)
+            Image(systemName: "magnifyingglass").font(.subheadline).foregroundStyle(Palette.icon)
             TextField(searchPrompt, text: $search)
                 .font(.callout)
                 .submitLabel(.search)

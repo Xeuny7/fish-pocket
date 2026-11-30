@@ -266,7 +266,7 @@ struct WatchSetupPage: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: icon)
                 .font(.callout.weight(.medium))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 36, height: 36)
                 .background(Palette.control, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
@@ -305,7 +305,7 @@ private struct StatusCard: View {
             ZStack(alignment: .bottomTrailing) {
                 Image(systemName: icon)
                     .font(.title3.weight(.medium))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(Palette.icon)
                     .frame(width: 44, height: 44)
                     .background(Palette.control, in: Circle())
                 if pairing != .checking {

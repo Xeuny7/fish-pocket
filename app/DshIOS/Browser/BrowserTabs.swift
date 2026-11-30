@@ -402,7 +402,7 @@ struct BrowserTabsSheet: View {
                     }
                     Spacer(minLength: 0)
                     if selected {
-                        Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink)
+                        Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.icon)
                     }
                 }
                 .contentShape(Rectangle())
@@ -410,7 +410,7 @@ struct BrowserTabsSheet: View {
             .buttonStyle(.plain)
             .accessibilityAddTraits(selected ? .isSelected : [])
             Button { close(tab) } label: {
-                Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondary).hitTarget(36)
+                Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.icon).hitTarget(36)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("关闭标签页")

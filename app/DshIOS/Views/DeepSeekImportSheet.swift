@@ -67,7 +67,7 @@ struct DeepSeekImportSheet: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Image(systemName: "bubble.left.and.text.bubble.right")
                         .font(.system(size: 28, weight: .medium))
-                        .foregroundStyle(Palette.ink)
+                        .foregroundStyle(Palette.icon)
                     Text("把 DeepSeek 官网的聊天记录带进来，变成这里的会话，可以接着聊。")
                         .font(.subheadline)
                         .foregroundStyle(Palette.ink)
@@ -83,7 +83,7 @@ struct DeepSeekImportSheet: View {
                     HStack(spacing: 12) {
                         Image(systemName: file == nil ? "doc.badge.plus" : "doc.zipper")
                             .font(.title3)
-                            .foregroundStyle(Palette.ink)
+                            .foregroundStyle(Palette.icon)
                             .frame(width: 28)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(file?.name ?? String(localized: "选择导出文件"))

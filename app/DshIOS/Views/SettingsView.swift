@@ -250,6 +250,7 @@ struct SettingsRowLabel: View {
     let icon: String
     let value: String
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.botSettingsContrast) private var botContrast
 
     init(_ title: LocalizedStringKey, icon: String, value: String = "") {
         self.title = title
@@ -261,9 +262,9 @@ struct SettingsRowLabel: View {
         HStack(spacing: 10) {
             Image(systemName: icon)
                 .font(.subheadline)
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 27, height: 27)
-                .background(Palette.control, in: RoundedRectangle(cornerRadius: 8))
+                .background(Palette.icon.opacity(0.09), in: RoundedRectangle(cornerRadius: 8))
                 .accessibilityHidden(true)
             if value.isEmpty {
                 titleText
@@ -285,12 +286,13 @@ struct SettingsRowLabel: View {
     }
 
     private var titleText: some View {
-        Text(title).font(.body).foregroundStyle(Palette.ink)
+        Text(title).font(.body).foregroundStyle(botContrast ? BotSettingsColor.ink : Palette.ink)
             .fixedSize(horizontal: false, vertical: true)
     }
 
     private var valueText: some View {
-        Text(value).font(.footnote).foregroundStyle(Palette.secondary)
+        Text(value).font(.footnote).foregroundStyle(botContrast ? BotSettingsColor.detail : Palette.secondary)
+            .lineLimit(botContrast && !typeSize.isAccessibilitySize ? 2 : nil)
             .fixedSize(horizontal: false, vertical: true)
     }
 

@@ -89,7 +89,7 @@ struct RemoteOptionsSheet: View {
                     }
                 }
                 Spacer(minLength: 8)
-                if on { Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink) }
+                if on { Image(systemName: "checkmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.icon) }
             }
             .frame(minHeight: 34)
             .contentShape(Rectangle())

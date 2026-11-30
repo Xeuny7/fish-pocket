@@ -1,6 +1,8 @@
 import CryptoKit
 import Foundation
+import ImageIO
 import UIKit
+import WebKit
 
 /// The plugin store's copy on disk of what it last read: the index sources, each index's first page
 /// in default order, README documents and remote icons. The store opens on it at once, offline too,
@@ -37,40 +39,74 @@ enum PluginStoreCache {
 
     // MARK: Icons
 
-    /// The bytes of a remote icon: from disk while they are fresh, else from the network, and from
-    /// disk again when the network fails.
-    static func icon(_ url: URL) async -> Data? {
+    static func storedIcon(_ url: URL) async -> (data: Data, stale: Bool)? {
         let path = "icons/\(key(url.absoluteString))"
-        let stored: (data: Data, age: TimeInterval)? = await onQueue {
+        return await onQueue {
             let file = base.appendingPathComponent(path)
-            guard let data = try? Data(contentsOf: file) else { return nil }
-            let written = (try? file.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? .distantPast
+            guard let info = try? file.resourceValues(forKeys: [.creationDateKey, .fileSizeKey]),
+                  let size = info.fileSize, (1...iconMaxBytes).contains(size),
+                  let data = try? Data(contentsOf: file) else { return nil }
             touch(file)
-            return (data, Date().timeIntervalSince(written))
+            let age = Date().timeIntervalSince(info.creationDate ?? .distantPast)
+            return (data, age >= iconLifetime)
         }
-        if let stored, stored.age < iconLifetime { return stored.data }
-        if let fetched = await fetchIcon(url) {
-            writeData(path, fetched)
-            return fetched
-        }
-        return stored?.data
     }
 
-    /// Icons rarely change under the same address; a week keeps the store from asking every visit.
+    static func saveIcon(_ data: Data, for url: URL) {
+        writeData("icons/\(key(url.absoluteString))", data)
+    }
+
     private static let iconLifetime: TimeInterval = 7 * 24 * 3600
-    private static let iconMaxBytes = 2 << 20
+    static let iconMaxBytes = 2 << 20
 
-    private static func fetchIcon(_ url: URL) async -> Data? {
-        let request = URLRequest(url: url, timeoutInterval: 20)
-        guard let reply = try? await URLSession.shared.data(for: request),
-              (reply.1 as? HTTPURLResponse)?.statusCode == 200,
-              !reply.0.isEmpty, reply.0.count <= iconMaxBytes,
-              UIImage(data: reply.0) != nil || isSVG(reply.0) else { return nil }
-        return reply.0
+    private static let iconSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 12
+        config.httpMaximumConnectionsPerHost = 6
+        config.urlCache = nil
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        return URLSession(configuration: config)
+    }()
+
+    static func fetchIcon(_ url: URL) async -> Data? {
+        do {
+            let (bytes, reply) = try await iconSession.bytes(from: url)
+            defer { bytes.task.cancel() }
+            guard let response = reply as? HTTPURLResponse, response.statusCode == 200,
+                  let finalURL = response.url, isWebIcon(finalURL),
+                  response.expectedContentLength <= Int64(iconMaxBytes) else { return nil }
+            var data = Data()
+            if response.expectedContentLength > 0 { data.reserveCapacity(Int(response.expectedContentLength)) }
+            for try await byte in bytes {
+                guard data.count < iconMaxBytes else { return nil }
+                data.append(byte)
+            }
+            return data.isEmpty ? nil : data
+        } catch {
+            return nil
+        }
     }
 
-    static func isSVG(_ data: Data) -> Bool {
-        String(decoding: data.prefix(1024), as: UTF8.self).lowercased().contains("<svg")
+    static func isWebIcon(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" || scheme == "http" else { return false }
+        return url.host?.isEmpty == false && url.user == nil && url.password == nil
+    }
+
+    static func rasterIcon(_ data: Data) async -> UIImage? {
+        await onQueue {
+            let noCache = [kCGImageSourceShouldCache: false] as CFDictionary
+            guard let source = CGImageSourceCreateWithData(data as CFData, noCache) else { return nil }
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceThumbnailMaxPixelSize: 192,
+            ]
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            return UIImage(cgImage: image)
+        }
     }
 
     // MARK: Files
@@ -147,36 +183,161 @@ enum PluginStoreCache {
     }
 }
 
-/// Decoded remote icons, shared by every row, so a list scrolled back up draws them without waiting.
-enum PluginIconMemory {
-    enum Art { case image(UIImage), svg(String) }
+/// Decoded artwork and in-flight requests are shared by discovery, installed and detail views.
+@MainActor
+final class PluginArtwork {
+    static let shared = PluginArtwork()
 
-    final class Box {
-        let art: Art
-        init(_ art: Art) { self.art = art }
+    private let images = NSCache<NSString, UIImage>()
+    private let failures = NSCache<NSString, NSDate>()
+    private var loads: [String: Task<UIImage?, Never>] = [:]
+    private var refreshes: [URL: Task<Void, Never>] = [:]
+    private var svgRenderer: PluginSVGRenderer?
+
+    private init() {
+        images.countLimit = 300
+        images.totalCostLimit = 16 << 20
+        failures.countLimit = 300
     }
 
-    private static let cache: NSCache<NSURL, Box> = {
-        let cache = NSCache<NSURL, Box>()
-        cache.countLimit = 300
-        return cache
-    }()
+    func cached(_ source: String) -> UIImage? { images.object(forKey: Self.key(source)) }
 
-    static func cached(_ url: URL) -> Art? { cache.object(forKey: url as NSURL)?.art }
+    func load(_ source: String) async -> UIImage? {
+        let key = Self.key(source)
+        if let hit = images.object(forKey: key) { return hit }
+        if let until = failures.object(forKey: key), until.timeIntervalSinceNow > 0 { return nil }
+        let id = key as String
+        if let task = loads[id] { return await task.value }
+        let task = Task {
+            defer { loads[id] = nil }
+            let image = await read(source)
+            if let image {
+                remember(image, key: key)
+            } else {
+                failures.setObject(Date().addingTimeInterval(60) as NSDate, forKey: key)
+            }
+            return image
+        }
+        loads[id] = task
+        return await task.value
+    }
 
-    /// From memory, else from `PluginStoreCache.icon`; SVG becomes a data URL for the web view.
-    static func load(_ url: URL) async -> Art? {
-        if let hit = cached(url) { return hit }
-        guard let data = await PluginStoreCache.icon(url) else { return nil }
-        let art: Art
-        if PluginStoreCache.isSVG(data) {
-            art = .svg("data:image/svg+xml;base64,\(data.base64EncodedString())")
-        } else if let image = UIImage(data: data) {
-            art = .image(image)
+    private static func key(_ source: String) -> NSString {
+        if source.utf8.count < 512 { return source as NSString }
+        return SHA256.hash(data: Data(source.utf8)).description as NSString
+    }
+
+    private func read(_ source: String) async -> UIImage? {
+        if let url = URL(string: source), PluginStoreCache.isWebIcon(url) {
+            if let stored = await PluginStoreCache.storedIcon(url), let image = await decode(stored.data) {
+                if stored.stale { refresh(url, source: source) }
+                return image
+            }
+            return await download(url)
+        }
+        guard let data = Self.inlineData(source) else { return nil }
+        return await decode(data)
+    }
+
+    private static func inlineData(_ source: String) -> Data? {
+        guard source.utf8.count <= PluginStoreCache.iconMaxBytes * 3 + 128,
+              let comma = source.firstIndex(of: ",") else { return nil }
+        let header = source[..<comma]
+        guard header.utf8.count <= 128 else { return nil }
+        let parts = header.lowercased().split(separator: ";")
+        guard let mediaType = parts.first, mediaType.hasPrefix("data:image/") else { return nil }
+        let payload = String(source[source.index(after: comma)...])
+        let data: Data?
+        if parts.last == "base64" {
+            data = Data(base64Encoded: payload.contains("%") ? payload.removingPercentEncoding ?? "" : payload)
+        } else if mediaType == "data:image/svg+xml" {
+            data = payload.removingPercentEncoding.map { Data($0.utf8) }
         } else {
             return nil
         }
-        cache.setObject(Box(art), forKey: url as NSURL)
-        return art
+        guard let data, (1...PluginStoreCache.iconMaxBytes).contains(data.count) else { return nil }
+        return data
+    }
+
+    private func refresh(_ url: URL, source: String) {
+        guard refreshes[url] == nil else { return }
+        refreshes[url] = Task(priority: .utility) {
+            defer { refreshes[url] = nil }
+            if let image = await download(url) { remember(image, key: Self.key(source)) }
+        }
+    }
+
+    private func download(_ url: URL) async -> UIImage? {
+        guard let data = await PluginStoreCache.fetchIcon(url), let image = await decode(data) else { return nil }
+        PluginStoreCache.saveIcon(data, for: url)
+        return image
+    }
+
+    private func decode(_ data: Data) async -> UIImage? {
+        if let image = await PluginStoreCache.rasterIcon(data) { return image }
+        let header = String(decoding: data.prefix(4096), as: UTF8.self).lowercased()
+        guard header.contains("<svg") else { return nil }
+        let renderer = svgRenderer ?? PluginSVGRenderer()
+        svgRenderer = renderer
+        return await renderer.image(data)
+    }
+
+    private func remember(_ image: UIImage, key: NSString) {
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? (192 * 192 * 4)
+        images.setObject(image, forKey: key, cost: cost)
+    }
+}
+
+/// Render SVG as an image in one isolated page. The list only holds the resulting bitmap.
+@MainActor
+private final class PluginSVGRenderer: NSObject, WKNavigationDelegate {
+    private let view: WKWebView
+    private var page: WKNavigation?
+    private var ready = false
+
+    override init() {
+        let config = WKWebViewConfiguration()
+        config.websiteDataStore = .nonPersistent()
+        view = WKWebView(frame: .zero, configuration: config)
+        super.init()
+        view.navigationDelegate = self
+        loadPage()
+    }
+
+    private func loadPage() {
+        ready = false
+        page = view.loadHTMLString("""
+        <!doctype html><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:">
+        """, baseURL: nil)
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigation === page else { return }
+        ready = true
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { loadPage() }
+
+    func image(_ data: Data) async -> UIImage? {
+        do {
+            for _ in 0..<40 where !ready { try await Task.sleep(for: .milliseconds(50)) }
+            guard ready else { return nil }
+            let png = try await view.callAsyncJavaScript("""
+                const image = new Image();
+                image.src = 'data:image/svg+xml;base64,' + source;
+                await Promise.race([image.decode(), new Promise((_, reject) => setTimeout(reject, 2000))]);
+                if (!image.naturalWidth || !image.naturalHeight) return null;
+                const scale = 192 / Math.max(image.naturalWidth, image.naturalHeight);
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+                canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+                canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+                return canvas.toDataURL('image/png').split(',')[1];
+                """, arguments: ["source": data.base64EncodedString()], contentWorld: .page) as? String
+            guard let png, let pixels = Data(base64Encoded: png) else { return nil }
+            return await PluginStoreCache.rasterIcon(pixels)
+        } catch {
+            return nil
+        }
     }
 }

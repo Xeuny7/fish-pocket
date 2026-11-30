@@ -110,7 +110,7 @@ struct QuestionSheet: View {
                 HStack(spacing: 8) {
                     if index > 0 {
                         Button { move(to: index - 1) } label: {
-                            Image(systemName: "chevron.left").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.ink).hitTarget()
+                            Image(systemName: "chevron.left").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.icon).hitTarget()
                         }
                         .buttonStyle(.plain)
                         .padding(.leading, -14)

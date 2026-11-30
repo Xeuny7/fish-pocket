@@ -225,7 +225,7 @@ struct RemoteConversationView: View {
                         StatusDot(state: .waiting)
                         Text(waiting.isApproval ? "等你允许" : "等你回答").font(.footnote.weight(.semibold)).foregroundStyle(Palette.ink)
                         Spacer(minLength: 0)
-                        Image(systemName: "chevron.up").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                        Image(systemName: "chevron.up").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 40)
@@ -388,7 +388,7 @@ private struct RemoteTitleMenu: View {
             VStack(spacing: 0) {
                 HStack(spacing: 4) {
                     Text(meta?.displayTitle ?? String(localized: "新会话")).font(.callout.weight(.semibold)).foregroundStyle(Palette.ink).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                 }
                 Text(subtitle).font(.caption2).foregroundStyle(Palette.secondary).lineLimit(1)
             }
@@ -661,7 +661,7 @@ private struct RemoteNoticeLine: View {
             Spacer(minLength: 0)
             if let action = notice.actions.first(where: { !$0.required }) {
                 Button { Task { _ = await model.respond(notice, action: action.id) } } label: {
-                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.secondary).hitTarget()
+                    Image(systemName: "xmark").font(.caption.weight(.semibold)).foregroundStyle(Palette.icon).hitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text(RemoteNoticeText.title(of: action, in: notice)))

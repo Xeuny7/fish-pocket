@@ -258,7 +258,7 @@ private struct WorkshopThumbnail: View {
             } else if loading || loadedKey != key {
                 ProgressView().controlSize(.small)
             } else {
-                Image(systemName: kind == .cats ? "cat" : "keyboard").foregroundStyle(Palette.secondary)
+                Image(systemName: kind == .cats ? "cat" : "keyboard").foregroundStyle(Palette.icon)
             }
         }
         .frame(width: 80, height: 72)

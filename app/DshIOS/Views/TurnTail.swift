@@ -194,7 +194,7 @@ struct PlanCard: View {
     var body: some View {
         Button { open = true } label: {
             HStack(spacing: 12) {
-                Image(systemName: "list.bullet.clipboard").font(.body).foregroundStyle(Palette.secondary)
+                Image(systemName: "list.bullet.clipboard").font(.body).foregroundStyle(Palette.icon)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1)
                     Text("计划 · Markdown").font(.caption).foregroundStyle(Palette.secondary)
@@ -293,7 +293,7 @@ struct DeliverableCards: View {
     private func row(_ file: Deliverable) -> some View {
         let name = URL(fileURLWithPath: file.path).lastPathComponent
         return HStack(spacing: 12) {
-            Image(systemName: "doc.richtext").font(.body).foregroundStyle(Palette.secondary)
+            Image(systemName: "doc.richtext").font(.body).foregroundStyle(Palette.icon)
             VStack(alignment: .leading, spacing: 2) {
                 Text(name).font(.subheadline.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1).truncationMode(.middle)
                 Text(Self.caption(file)).font(.caption).foregroundStyle(Palette.secondary).lineLimit(1)

@@ -154,7 +154,7 @@ private struct DirectoryLevelView: View {
                             Label {
                                 Text(entry.name).lineLimit(1).opacity(entry.hidden ? 0.6 : 1)
                             } icon: {
-                                Image(systemName: "folder").foregroundStyle(Palette.secondary)
+                                Image(systemName: "folder").foregroundStyle(Palette.icon)
                             }
                             .font(.subheadline)
                         }

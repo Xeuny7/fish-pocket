@@ -66,7 +66,7 @@ struct PluginReportSheet: View {
                             }
                             Spacer(minLength: 0)
                             if category == option {
-                                Image(systemName: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Palette.ink)
+                                Image(systemName: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Palette.icon)
                             }
                         }
                         .contentShape(Rectangle())

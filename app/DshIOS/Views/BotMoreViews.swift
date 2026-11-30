@@ -69,7 +69,7 @@ struct BotFolderPage: View {
                     if let path { Text(EnginePaths.display(path)).font(.caption).foregroundStyle(Palette.secondary).lineLimit(1).truncationMode(.head) }
                 }
                 Spacer()
-                if selected { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                if selected { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
             }
         }
     }

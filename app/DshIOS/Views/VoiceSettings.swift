@@ -170,7 +170,7 @@ struct CheckRows<Item: Hashable & Identifiable>: View {
                     }
                     Spacer(minLength: 8)
                     if item == selected {
-                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.icon)
                     }
                 }
                 .contentShape(Rectangle())
@@ -532,7 +532,7 @@ struct ReadAloudSettingsPage: View {
                         Text(voice.title).foregroundStyle(Palette.ink)
                         Spacer()
                         if preferences.readingVoice == voice {
-                            Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                            Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.icon)
                         }
                     }
                     .contentShape(Rectangle())

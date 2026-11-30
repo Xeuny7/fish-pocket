@@ -97,7 +97,7 @@ struct RoomAvatar: View {
         let members = room.members.compactMap(team.bot).prefix(2)
         ZStack(alignment: .topLeading) {
             if members.isEmpty {
-                Image(systemName: "person.2.fill").font(.system(size: size * 0.4)).foregroundStyle(Palette.secondary)
+                Image(systemName: "person.2.fill").font(.system(size: size * 0.4)).foregroundStyle(Palette.icon)
                     .frame(width: size, height: size).background(Palette.control, in: Circle())
             } else {
                 ForEach(Array(members.enumerated()), id: \.offset) { index, bot in
@@ -715,7 +715,7 @@ struct BotSetupView: View {
 
     private func point(_ symbol: String, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: symbol).font(.callout).foregroundStyle(Palette.ink)
+            Image(systemName: symbol).font(.callout).foregroundStyle(Palette.icon)
                 .frame(width: 36, height: 36).background(Palette.grouped, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.subheadline.weight(.semibold))

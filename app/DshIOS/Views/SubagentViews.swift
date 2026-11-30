@@ -30,7 +30,7 @@ struct SubagentSwitcher: View {
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
                     Text(app.lineageTitle(of: sessionId)).font(.callout.weight(.semibold)).foregroundStyle(Palette.ink).lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                 }
                 AIContentLabel()
             }
@@ -171,7 +171,7 @@ private struct TeamBoardSection: View {
         case "in_progress":
             StatusDot(state: .running)
         case "completed":
-            Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Palette.ink)
+            Image(systemName: "checkmark").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                 .accessibilityLabel("已完成")
         default:
             if task["ready"].bool == false {

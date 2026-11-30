@@ -1,5 +1,4 @@
 import SwiftUI
-import WebKit
 
 /// Tells a nested `PluginsView` that an enclosing sheet already shows the shell notices.
 private struct NoticesHostedKey: EnvironmentKey {
@@ -58,8 +57,7 @@ extension View {
     }
 }
 
-/// A plugin's artwork: PNG/JPEG data URLs decode directly, SVG (what manifests
-/// ship) goes through a tiny web view, anything else keeps the default glyph.
+/// Fixed-size artwork shared by the marketplace and installed plugins.
 struct PluginIcon: View {
     let source: String?
     var size: CGFloat = 36
@@ -67,16 +65,10 @@ struct PluginIcon: View {
 
     var body: some View {
         Group {
-            if let source, source.hasPrefix("data:image/svg") {
-                SVGIconView(source: source)
-            } else if let source, let image = Self.decode(source) {
-                Image(uiImage: image).resizable().scaledToFit()
-            } else if let source, source.hasPrefix("http"), let url = URL(string: source) {
-                RemoteIcon(url: url) { fallback }.id(url)
-            } else if let source, source.lowercased().hasSuffix(".svg") {
-                SVGIconView(source: source)
+            if let source, !source.isEmpty {
+                PluginArtworkImage(source: source, glyph: glyph, size: size).id(source)
             } else {
-                fallback
+                PluginArtworkPlaceholder(glyph: glyph, size: size)
             }
         }
         .frame(width: size, height: size)
@@ -84,111 +76,46 @@ struct PluginIcon: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Palette.stroke))
         .accessibilityHidden(true)
     }
-
-    private var fallback: some View {
-        Image(systemName: glyph).font(.system(size: size * 0.55)).foregroundStyle(Palette.secondary)
-    }
-
-    private static func decode(_ source: String) -> UIImage? {
-        guard source.hasPrefix("data:image/"), let comma = source.firstIndex(of: ","), source[..<comma].hasSuffix(";base64"),
-              let data = Data(base64Encoded: String(source[source.index(after: comma)...])) else { return nil }
-        return UIImage(data: data)
-    }
 }
 
-/// An icon at an http(s) address, through the store's disk cache: drawn from memory or disk when it
-/// is there, so rows do not blink back to the glyph, and fetched once otherwise.
-private struct RemoteIcon<Fallback: View>: View {
-    let url: URL
-    let fallback: () -> Fallback
-    @State private var art: PluginIconMemory.Art?
+@MainActor
+private struct PluginArtworkImage: View {
+    let source: String
+    let glyph: String
+    let size: CGFloat
+    @State private var image: UIImage?
 
-    init(url: URL, @ViewBuilder fallback: @escaping () -> Fallback) {
-        self.url = url
-        self.fallback = fallback
-        _art = State(initialValue: PluginIconMemory.cached(url))
+    init(source: String, glyph: String, size: CGFloat) {
+        self.source = source
+        self.glyph = glyph
+        self.size = size
+        _image = State(initialValue: PluginArtwork.shared.cached(source))
     }
 
     var body: some View {
         Group {
-            switch art {
-            case .image(let image): Image(uiImage: image).resizable().scaledToFit()
-            case .svg(let source): SVGIconView(source: source)
-            case nil: fallback()
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                PluginArtworkPlaceholder(glyph: glyph, size: size)
             }
         }
-        .task(id: url) { art = await PluginIconMemory.load(url) }
+        .task {
+            let loaded = await PluginArtwork.shared.load(source)
+            guard !Task.isCancelled else { return }
+            image = loaded
+        }
     }
 }
 
-private struct SVGIconView: UIViewRepresentable {
-    let source: String
+private struct PluginArtworkPlaceholder: View {
+    let glyph: String
+    let size: CGFloat
 
-    private static let store = WKWebsiteDataStore.nonPersistent()
-
-    func makeUIView(context: Context) -> UIView {
-        let container = UIView()
-        let fallback = UIImageView(image: UIImage(systemName: "puzzlepiece.extension"))
-        fallback.contentMode = .center
-        fallback.tintColor = UIColor(Palette.secondary)
-        fallback.preferredSymbolConfiguration = UIImage.SymbolConfiguration(scale: .medium)
-        fallback.frame = container.bounds
-        fallback.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(fallback)
-        context.coordinator.fallback = fallback
-        let configuration = WKWebViewConfiguration()
-        configuration.suppressesIncrementalRendering = true
-        // One store: a store per icon would mean a web content process per icon.
-        configuration.websiteDataStore = Self.store
-        let view = WKWebView(frame: .zero, configuration: configuration)
-        view.isOpaque = false
-        view.backgroundColor = .clear
-        view.scrollView.backgroundColor = .clear
-        view.scrollView.isScrollEnabled = false
-        view.isUserInteractionEnabled = false
-        view.isHidden = true
-        view.navigationDelegate = context.coordinator
-        view.frame = container.bounds
-        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        container.addSubview(view)
-        context.coordinator.webView = view
-        return container
-    }
-
-    func updateUIView(_ container: UIView, context: Context) {
-        let coordinator = context.coordinator
-        guard let view = coordinator.webView, coordinator.loaded != source else { return }
-        coordinator.loaded = source
-        coordinator.fallback?.isHidden = false
-        view.isHidden = true
-        let escaped = source.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-        coordinator.navigation = view.loadHTMLString(
-            "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='referrer' content='no-referrer'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'\"></head><body style='margin:0;background:transparent'><img src=\"\(escaped)\" style='width:100%;height:100%;object-fit:contain'></body></html>",
-            baseURL: nil
-        )
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    @MainActor
-    final class Coordinator: NSObject, WKNavigationDelegate {
-        weak var webView: WKWebView?
-        weak var fallback: UIImageView?
-        var loaded: String?
-        var navigation: WKNavigation?
-
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard self.navigation === navigation else { return }
-            let requested = loaded
-            Task {
-                let ready = try? await webView.evaluateJavaScript("document.images[0]?.naturalWidth > 0") as? Bool
-                guard loaded == requested, self.navigation === navigation, ready == true else { return }
-                fallback?.isHidden = true
-                webView.isHidden = false
-            }
-        }
+    var body: some View {
+        Image(systemName: glyph)
+            .font(.system(size: size * 0.55))
+            .foregroundStyle(Palette.icon)
     }
 }
 

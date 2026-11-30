@@ -818,7 +818,7 @@ struct FishPocketRules: View {
         HStack(spacing: 14) {
             Image(systemName: icon)
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
@@ -839,7 +839,7 @@ private struct FishPocketNoPurchaseNote: View {
         HStack(spacing: 14) {
             Image(systemName: "info.circle")
                 .font(.system(size: 20, weight: .medium))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 30)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {

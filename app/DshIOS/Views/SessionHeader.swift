@@ -53,7 +53,7 @@ struct SessionTitleMenu: View {
             VStack(spacing: 0) {
                 HStack(spacing: 4) {
                     Text(title).font(.callout.weight(.semibold)).foregroundStyle(Palette.ink).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.secondary)
+                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(Palette.icon)
                 }
                 if !dynamicTypeSize.isAccessibilitySize { AIContentLabel() }
             }

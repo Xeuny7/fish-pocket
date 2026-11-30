@@ -128,7 +128,7 @@ struct MiniAppScreen: View {
                 }
                 Spacer(minLength: 0)
                 Button { withAnimation { page.error = nil } } label: {
-                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.secondary).hitTarget()
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Palette.icon).hitTarget()
                 }
                 .accessibilityLabel("关闭")
             }

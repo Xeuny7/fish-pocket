@@ -23,7 +23,7 @@ struct DshIOSApp: App {
         WindowGroup(id: Self.window, for: SessionWindow.self) { $window in
             RootView(session: window?.session)
                 .environmentObject(engine)
-                .toggleStyle(.appSwitch)
+                .tint(Palette.icon)
                 .onAppear { engine.start() }
         }
         .commands { ShellCommands() }

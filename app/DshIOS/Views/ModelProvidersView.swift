@@ -383,7 +383,7 @@ private struct APIKeyField: View {
             .font(.callout)
             if !text.isEmpty {
                 Button { revealed.toggle() } label: {
-                    Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Palette.secondary).hitTarget()
+                    Image(systemName: revealed ? "eye.slash" : "eye").foregroundStyle(Palette.icon).hitTarget()
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(revealed ? "隐藏密钥" : "显示密钥")

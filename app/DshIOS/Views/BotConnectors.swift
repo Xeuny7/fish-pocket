@@ -89,7 +89,7 @@ struct ConnectorIcon: View {
                 }
             } else {
                 shape.fill(Palette.control)
-                Image(systemName: "puzzlepiece.extension.fill").font(.system(size: size * 0.44)).foregroundStyle(Palette.secondary)
+                Image(systemName: "puzzlepiece.extension.fill").font(.system(size: size * 0.44)).foregroundStyle(Palette.icon)
             }
         }
         .frame(width: size, height: size)

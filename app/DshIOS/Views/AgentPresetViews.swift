@@ -153,7 +153,7 @@ private struct AgentPresetSheet: View {
                             }
                             Spacer(minLength: 0)
                             if option.id == (pending ?? chosen) {
-                                Image(systemName: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Palette.ink)
+                                Image(systemName: "checkmark").font(.callout.weight(.semibold)).foregroundStyle(Palette.icon)
                             }
                         }
                         .frame(minHeight: 44)

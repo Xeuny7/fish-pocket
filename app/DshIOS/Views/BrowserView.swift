@@ -600,7 +600,7 @@ private struct BrowserPageView: View {
         } label: {
             Image(systemName: "ellipsis")
                 .font(.body)
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
@@ -678,7 +678,7 @@ private struct BrowserStartPage: View {
         VStack(alignment: .leading, spacing: 12) {
             Image(systemName: "globe")
                 .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 52, height: 52)
                 .background(Palette.field, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .overlay(alignment: .bottomTrailing) {
@@ -747,7 +747,7 @@ private struct BrowserStartPage: View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: idea.icon)
                 .font(.system(size: 16, weight: .medium))
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(Palette.icon)
                 .frame(width: 34, height: 34)
                 .background(Palette.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityHidden(true)

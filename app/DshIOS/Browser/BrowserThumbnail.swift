@@ -140,7 +140,7 @@ struct BrowserThumbnail: View {
                     Palette.field
                     Image(systemName: "globe")
                         .font(.title3)
-                        .foregroundStyle(Palette.secondary)
+                        .foregroundStyle(Palette.icon)
                         .frame(maxHeight: .infinity)
                         .padding(.bottom, site == nil ? 0 : 18)
                 }
@@ -181,7 +181,7 @@ struct BrowserThumbnail: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(Palette.secondary)
+                    .foregroundStyle(Palette.icon)
                     .frame(width: 20, height: 20)
                     .background(Palette.background, in: Circle())
                     .overlay(Circle().strokeBorder(Palette.stroke))
