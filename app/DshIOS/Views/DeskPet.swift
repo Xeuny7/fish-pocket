@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum PetActivity: Int, CaseIterable {
-    case resting, thinking, playing, coding, searching, celebrating
+    case resting, thinking, playing, coding, searching, celebrating, waitingForApproval
 
     var workshopName: String {
         switch self {
@@ -12,6 +12,7 @@ enum PetActivity: Int, CaseIterable {
         case .coding: "coding"
         case .searching: "searching"
         case .celebrating: "celebrating"
+        case .waitingForApproval: "waiting"
         }
     }
 
@@ -20,6 +21,7 @@ enum PetActivity: Int, CaseIterable {
         case .resting: "休闲"
         case .thinking: "思考"
         case .celebrating: "完成"
+        case .waitingForApproval: "等你确认"
         case .playing: "娱乐"
         case .coding: "敲代码"
         case .searching: "搜索"
@@ -281,7 +283,18 @@ private struct ActiveDeskPet: View {
     @Environment(\.layoutDirection) private var layoutDirection
     @Namespace private var canvas
     @GestureState private var drag: DragGesture.Value? = nil
-    @State private var celebrating: Int?
+    @State private var celebrating: String?
+    @State private var showTasks = false
+    @State private var chosenTask: DeskPetTask?
+    @AppStorage(DeskPetTasks.preferenceKey) private var taskReminders = true
+
+    private var tasks: [DeskPetTask] {
+        taskReminders ? app.deskPetTasks.rows(in: app) : []
+    }
+
+    private var approvalCount: Int {
+        tasks.filter { if case .approval = $0.destination { return true }; return false }.count
+    }
 
     private var roomRelays: [RoomRelay] {
         guard bot?.room == true else { return [] }
@@ -323,7 +336,8 @@ private struct ActiveDeskPet: View {
     }
 
     private var activity: PetActivity {
-        guard working else { return celebrating == completion && celebrating != nil ? .celebrating : .resting }
+        if approvalCount > 0 { return .waitingForApproval }
+        guard working else { return celebrating != nil ? .celebrating : .resting }
         var calls: [AssistantBlock] = []
         if case .assistant(_, let blocks, _, nil)? = model.items.last(where: {
             if case .assistant = $0 { return true }
@@ -359,6 +373,31 @@ private struct ActiveDeskPet: View {
         return nil
     }
 
+    private func badgeCenter(near center: CGPoint, bounds: PetBounds) -> CGPoint? {
+        let radius: CGFloat = 22
+        guard bounds.area.width >= 2 * radius, bounds.area.height >= 2 * radius else { return nil }
+        let footprint = bounds.footprint
+        let pet = CGRect(x: center.x + footprint.minX * bounds.dimensions.width,
+                         y: center.y + footprint.minY * bounds.dimensions.height,
+                         width: footprint.width * bounds.dimensions.width,
+                         height: footprint.height * bounds.dimensions.height)
+        let upper = min(max(radius, pet.minY - radius + 4), bounds.area.height - radius)
+        let lower = min(max(radius, pet.maxY + radius - 4), bounds.area.height - radius)
+        let trailing = layoutDirection == .rightToLeft ? pet.minX : pet.maxX
+        let leading = layoutDirection == .rightToLeft ? pet.maxX : pet.minX
+        let dragCenter = pet.insetBy(dx: pet.width / 4, dy: pet.height / 4)
+        for y in [upper, lower] {
+            for edge in [trailing, leading] {
+                let x = min(max(radius, edge), bounds.area.width - radius)
+                let tap = CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius)
+                if !tap.intersects(dragCenter), !bounds.obstacles.contains(where: { $0.intersects(tap) }) {
+                    return CGPoint(x: x, y: y)
+                }
+            }
+        }
+        return nil
+    }
+
     private func dragTarget(_ value: DragGesture.Value, origin: CGPoint) -> CGPoint {
         CGPoint(x: origin.x + value.translation.width, y: origin.y + value.translation.height)
     }
@@ -388,6 +427,9 @@ private struct ActiveDeskPet: View {
                     .accessibilityLabel(Text("桌宠"))
                     .accessibilityValue(Text(current.title))
                     .position(center)
+                if drag == nil, let first = tasks.first, let badge = badgeCenter(near: center, bounds: bounds) {
+                    taskBadge(first).position(badge)
+                }
             }
         }
         .coordinateSpace(name: canvas)
@@ -402,14 +444,135 @@ private struct ActiveDeskPet: View {
                 try? await Task.sleep(for: .seconds(1))
             }
         }
-        .task(id: completion) {
-            celebrating = nil
-            guard !Task.isCancelled, let seq = completion, model.consumeDeskPetCompletion(seq) else { return }
-            celebrating = seq
-            do {
-                try await Task.sleep(for: .seconds(RabbitMotion.hop.duration))
-                celebrating = nil
-            } catch { }
+        .task(id: celebrationCandidate) {
+            guard let candidate = celebrationCandidate else { return }
+            // Give a simultaneous approval or next turn a chance to take precedence.
+            do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            guard !Task.isCancelled, celebrationCandidate == candidate else { return }
+            if candidate.hasPrefix("local:"), let seq = completion {
+                guard model.consumeDeskPetCompletion(seq) else { return }
+            } else {
+                guard app.deskPetTasks.consumeCelebration(for: candidate) else { return }
+                if let seq = completion { _ = model.consumeDeskPetCompletion(seq) }
+            }
+            celebrating = candidate
+        }
+        .task(id: celebrating) {
+            guard let celebrating else { return }
+            do { try await Task.sleep(for: .seconds(RabbitMotion.hop.duration)) } catch { return }
+            if self.celebrating == celebrating { self.celebrating = nil }
+        }
+        .onChange(of: working || approvalCount > 0 || drag != nil || showTasks) { _, blocked in
+            if blocked { celebrating = nil }
+        }
+        .sheet(isPresented: $showTasks, onDismiss: openChosenTask) {
+            SheetStack {
+                List(tasks) { task in
+                    Button {
+                        chosenTask = task
+                        showTasks = false
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: task.symbol)
+                                .foregroundStyle(task.tint)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(verbatim: app.title(of: task.session))
+                                    .foregroundStyle(Palette.ink)
+                                    .lineLimit(2)
+                                HStack(spacing: 6) {
+                                    Text(verbatim: app.deskPetTaskSource(task.session)).lineLimit(1)
+                                    Text("·").accessibilityHidden(true)
+                                    Text(task.statusTitle)
+                                }
+                                .font(.caption)
+                                .foregroundStyle(Palette.secondary)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .groupedList()
+                .navigationTitle("桌宠任务提醒")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("关闭") { showTasks = false } }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .onChange(of: tasks.isEmpty) { _, empty in if empty { showTasks = false } }
+    }
+
+    private var celebrationCandidate: String? {
+        guard !working, approvalCount == 0, drag == nil, !showTasks, celebrating == nil else { return nil }
+        if taskReminders, let task = tasks.first(where: { app.deskPetTasks.celebrations.contains($0.id) }) {
+            return task.id
+        }
+        if (!taskReminders || bot?.room == true), let seq = completion, model.hasDeskPetCompletion(seq) {
+            return "local:\(seq)"
+        }
+        return nil
+    }
+
+    private func openChosenTask() {
+        guard let chosenTask else { return }
+        self.chosenTask = nil
+        app.openDeskPetTask(chosenTask)
+    }
+
+    private func taskBadge(_ first: DeskPetTask) -> some View {
+        Button {
+            if tasks.count == 1 { app.openDeskPetTask(first) }
+            else { showTasks = true }
+        } label: {
+            Group {
+                if approvalCount > 0 {
+                    Text(approvalCount > 99 ? "99+" : String(approvalCount))
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                } else {
+                    Image(systemName: first.symbol)
+                        .font(.caption.weight(.semibold))
+                }
+            }
+            .foregroundStyle(first.tint)
+            .frame(minWidth: 24, minHeight: 24)
+            .padding(.horizontal, approvalCount > 99 ? 4 : 0)
+            .background(Palette.field, in: Capsule())
+            .overlay { Capsule().strokeBorder(first.tint.opacity(0.65)) }
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("桌宠任务提醒"))
+        .accessibilityValue(Text(first.statusTitle))
+    }
+}
+
+private extension DeskPetTask {
+    var statusTitle: LocalizedStringKey {
+        switch destination {
+        case .approval: "等你确认"
+        case .result(let result): result.failed ? "失败" : "已完成"
+        case .running: "运行中"
+        }
+    }
+
+    var symbol: String {
+        switch destination {
+        case .approval: "exclamationmark"
+        case .result(let result): result.failed ? "exclamationmark.circle.fill" : "circle.fill"
+        case .running: "ellipsis"
+        }
+    }
+
+    var tint: Color {
+        switch destination {
+        case .approval: Palette.waiting
+        case .result(let result): result.failed ? Palette.removed : Palette.icon
+        case .running: Palette.icon
         }
     }
 }
@@ -424,6 +587,7 @@ struct DeskPetSettingsPage: View {
     @State private var choosingFile = false
     @State private var importing = false
     @AppStorage(PetDefaults.enabled) private var enabled = false
+    @AppStorage(DeskPetTasks.preferenceKey) private var taskReminders = true
     @AppStorage(PetDefaults.style) private var style = "rabbit"
     @AppStorage(PetDefaults.size) private var size = PetDefaults.initialSize
     @AppStorage(PetDefaults.x) private var x = 0.0
@@ -435,6 +599,8 @@ struct DeskPetSettingsPage: View {
             Section {
                 Toggle("显示桌宠", isOn: Binding(get: { enabled && selected != nil }, set: { enabled = $0 }))
                     .disabled(selected == nil)
+                Toggle("任务提醒", isOn: $taskReminders)
+                    .disabled(!enabled || selected == nil)
             }
             .groupedRow()
             Section("桌宠外观") {
@@ -450,17 +616,17 @@ struct DeskPetSettingsPage: View {
                 NavigationLink {
                     KuroWorkshopView()
                 } label: {
-                    Label("KuroCat 工坊", systemImage: "paintpalette")
+                    actionLabel("KuroCat 工坊", icon: "paintpalette")
                 }
                 Button { choosingFile = true } label: {
-                    Label("导入宠物", systemImage: "square.and.arrow.down")
+                    actionLabel("导入宠物", icon: "square.and.arrow.down", enabled: !importing)
                 }
                 .disabled(importing)
                 Button {
                     onCreate?()
                     app.newSessionRequest = NewSessionRequest(draft: DeskPetCreation.draft, createsDeskPet: true)
                 } label: {
-                    Label("用 AI 创建宠物", systemImage: "sparkles")
+                    actionLabel("用 AI 创建宠物", icon: "sparkles", enabled: !app.workspaces.isEmpty)
                 }
                 .disabled(app.workspaces.isEmpty)
             }
@@ -509,6 +675,11 @@ struct DeskPetSettingsPage: View {
             }
         }
     }
+
+    private func actionLabel(_ title: LocalizedStringKey, icon: String, enabled: Bool = true) -> some View {
+        Label(title, systemImage: icon)
+            .foregroundStyle(enabled ? Palette.icon : Palette.secondary)
+    }
 }
 
 private struct CustomDeskPet: View {
@@ -555,7 +726,7 @@ private struct PetSprite: View {
     private var activeMotion: RabbitMotion? {
         switch activity {
         case .resting: nil
-        case .thinking: .look
+        case .thinking, .waitingForApproval: .look
         case .playing, .celebrating: .hop
         case .coding: .code
         case .searching: .search
@@ -565,7 +736,7 @@ private struct PetSprite: View {
     var body: some View {
         Group {
             if reduceMotion || scenePhase != .active {
-                StillRabbit(pose: activity == .thinking ? "right" : (activeMotion?.rawValue ?? "rest"))
+                StillRabbit(pose: activeMotion == .look ? "right" : (activeMotion?.rawValue ?? "rest"))
             } else {
                 ZStack {
                     Group {
@@ -819,7 +990,7 @@ private struct KuroCatActivity: View {
     private var motion: KuroMotion {
         switch activity {
         case .resting: .idle
-        case .thinking: .think
+        case .thinking, .waitingForApproval: .think
         case .coding: .left
         case .searching: .search
         case .playing, .celebrating: .hop

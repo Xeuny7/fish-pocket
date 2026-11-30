@@ -17,6 +17,8 @@ struct MainView: View {
     @Environment(AppModel.self) private var app
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(PetDefaults.enabled) private var deskPetEnabled = false
+    @AppStorage(DeskPetTasks.preferenceKey) private var deskPetReminders = true
     @Environment(\.openURL) private var openURL
     @Environment(\.requestReview) private var requestReview
     @Environment(\.openWindow) private var openWindow
@@ -333,6 +335,10 @@ struct MainView: View {
             case .support: supportDialog = true
             }
         }
+        .onChange(of: deskPetEnabled && deskPetReminders, initial: true) { _, enabled in
+            if enabled { app.deskPetTasks.refresh(in: app) }
+            else { app.deskPetTasks.suspend() }
+        }
         // Windows take turns: what is read is the one in front.
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -340,6 +346,7 @@ struct MainView: View {
                 settle(sizeClass)
                 app.currentSession = shownSession
                 ReadAloud.shared.scope = onScreen
+                if deskPetEnabled && deskPetReminders { app.scheduleRefresh() }
             }
             if phase == .background { widthOnLeaving = windowWidth }
         }

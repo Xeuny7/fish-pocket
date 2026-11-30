@@ -37,6 +37,7 @@ struct ConversationView: View {
     @State private var fullBrowser: BrowserModel?
     /// Interactions swiped away; they stay answerable from the 「等你允许」 line.
     @State private var deferred: Set<String> = []
+    @State private var preferredApproval: String?
     @State private var showPermissions = false
     @State private var showNewWorkspace = false
     @State private var showDeepSeekImport = false
@@ -200,6 +201,45 @@ struct ConversationView: View {
         scrollToBottom(proxy, animated: false)
     }
 
+    private var reminderTarget: DeskPetTask? {
+        guard let target = app.deskPetTasks.destination, target.session == sessionId else { return nil }
+        return target
+    }
+
+    private func revealReminder(_ target: DeskPetTask, model: SessionModel, proxy: ScrollViewProxy) async {
+        switch target.destination {
+        case .approval(let id):
+            if app.approvals[sessionId]?.contains(where: { $0.id == id }) == true {
+                preferredApproval = id
+                deferred.remove("a-\(id)")
+            }
+            await restoreTimeline(model, proxy: proxy)
+        case .running:
+            didRestoreTimeline = true
+            atBottom = true
+            scrollToBottom(proxy, animated: false)
+        case .result(let result):
+            var row = model.deskPetResultRow(result)
+            for _ in 0..<6 where row == nil && model.hasMoreHistory && !Task.isCancelled {
+                await model.loadOlder()
+                row = model.deskPetResultRow(result)
+            }
+            guard !Task.isCancelled, reminderTarget == target else { return }
+            if let row {
+                do { try await Task.sleep(for: .milliseconds(60)) } catch { return }
+                guard !Task.isCancelled, reminderTarget == target else { return }
+                didRestoreTimeline = true
+                atBottom = false
+                proxy.scrollTo(row, anchor: .top)
+                app.deskPetTasks.read(target)
+            } else {
+                app.showToast(String(localized: "加载失败"), tone: .warning)
+                await restoreTimeline(model, proxy: proxy)
+            }
+        }
+        if reminderTarget == target { app.deskPetTasks.destination = nil }
+    }
+
     private func isBlank(_ model: SessionModel) -> Bool {
         bot == nil && model.subagentAddress == nil && model.loaded && !model.hasItems && model.live.isEmpty && !model.running
             && model.composer.bubbles.isEmpty
@@ -226,8 +266,13 @@ struct ConversationView: View {
                 }
                 .animation(.easeOut(duration: 0.2), value: model.loaded)
             }
-            .task(id: model.loaded) {
-                if model.loaded { await restoreTimeline(model, proxy: proxy) }
+            .task(id: model.loaded ? reminderTarget?.id ?? "loaded" : nil) {
+                guard model.loaded else { return }
+                if let target = reminderTarget {
+                    await revealReminder(target, model: model, proxy: proxy)
+                } else {
+                    await restoreTimeline(model, proxy: proxy)
+                }
             }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { saveTimelinePosition() }
@@ -729,9 +774,22 @@ struct ConversationView: View {
         var isApproval: Bool { if case .approval = self { true } else { false } }
     }
 
-    /// Approvals before questions, oldest first, as the web composer takeover orders them.
+    /// An explicit reminder selects its approval, then the usual oldest-first order resumes.
+    private func activeInteraction(_ model: SessionModel) -> Interaction? {
+        let pending = interactions(model)
+        if case .approval(let id)? = reminderTarget?.destination,
+           let selected = pending.first(where: { $0.id == "a-\(id)" }) {
+            return selected
+        }
+        if let preferredApproval,
+           let selected = pending.first(where: { $0.id == "a-\(preferredApproval)" && !deferred.contains($0.id) }) {
+            return selected
+        }
+        return pending.first { !deferred.contains($0.id) }
+    }
+
     private func presentedInteractionId(_ model: SessionModel) -> String? {
-        interactions(model).first { !deferred.contains($0.id) }?.id
+        activeInteraction(model)?.id
     }
 
     private func interactions(_ model: SessionModel) -> [Interaction] {
@@ -744,11 +802,19 @@ struct ConversationView: View {
 
     private func interactionBinding(_ model: SessionModel) -> Binding<Interaction?> {
         Binding(
-            get: { inputSheetUp ? nil : interactions(model).first { !deferred.contains($0.id) } ?? detail.map(Interaction.detail) },
+            get: { inputSheetUp ? nil : activeInteraction(model) ?? detail.map(Interaction.detail) },
             set: { value in
                 guard value == nil else { return }
                 // Swiped away while still pending: keep it behind the 「等你允许」 line.
-                if let shown = interactions(model).first(where: { !deferred.contains($0.id) }) { deferred.insert(shown.id) } else { detail = nil }
+                if let shown = activeInteraction(model) {
+                    deferred.insert(shown.id)
+                    if case .approval(let id)? = reminderTarget?.destination, shown.id == "a-\(id)" {
+                        app.deskPetTasks.destination = nil
+                    }
+                } else {
+                    detail = nil
+                }
+                preferredApproval = nil
             }
         )
     }

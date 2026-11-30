@@ -24,7 +24,8 @@
     }
     const phase = state.time % 4;
     state.blinkProgress = Math.max(0, 1 - Math.abs(phase - 3) / 0.12);
-    state.headYaw = activity === 'searching' ? Math.sin(elapsed * 5) * 0.4 : Math.sin(elapsed * 2) * 0.12;
+    state.headYaw = activity === 'waiting' ? 0.2
+      : activity === 'searching' ? Math.sin(elapsed * 5) * 0.4 : Math.sin(elapsed * 2) * 0.12;
     state.eyeGazeX = state.headYaw;
     const lap = activity === 'playing' ? elapsed % 1.2 : Math.min(elapsed, 0.85);
     state.headOffsetY = ['celebrating', 'playing'].includes(activity) ? -16 * Math.sin(Math.PI * Math.min(1, lap / 0.85)) : 0;
@@ -101,6 +102,8 @@
       if (drag) {
         state.scruffDrag = 1;
         renderer.stepPhysicsExtras(state, skin, 'drag', 0.001);
+      } else if (activity === 'waiting') {
+        state.headYaw = state.eyeGazeX = 0.2;
       }
       draw();
     }
