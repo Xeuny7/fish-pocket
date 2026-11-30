@@ -15,6 +15,16 @@ final class WidgetSnapshotWriter {
 
     static let shared = WidgetSnapshotWriter()
 
+    static var available: Bool {
+        guard let plugins = Bundle.main.builtInPlugInsURL,
+              let extensions = try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil) else { return false }
+        return extensions.contains { url in
+            guard url.pathExtension == "appex",
+                  let info = Bundle(url: url)?.object(forInfoDictionaryKey: "NSExtension") as? [String: Any] else { return false }
+            return (info["NSExtensionPointIdentifier"] as? String) == "com.apple.widgetkit-extension"
+        } && WidgetSnapshotStore.fileURL != nil
+    }
+
     /// Sessions in the snapshot: the large widget shows six.
     private static let limit = 6
     private static let debounce = Duration.seconds(1)

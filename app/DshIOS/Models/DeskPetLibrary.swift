@@ -21,8 +21,15 @@ final class DeskPetLibrary {
     private(set) var keyboard: WorkshopKeyboard?
     var preview: StoredDeskPet?
     private let root = URL.applicationSupportDirectory.appending(path: "DeskPets", directoryHint: .isDirectory)
+    private static let removedBuiltInsKey = "dsh.deskPet.removedBuiltIns"
+    private var removedBuiltIns: Set<String>
+
+    var styles: [DeskPetStyle] {
+        DeskPetStyle.builtIn.filter { !removedBuiltIns.contains($0.id) } + pets.map(DeskPetStyle.custom)
+    }
 
     private init() {
+        removedBuiltIns = Set(UserDefaults.standard.stringArray(forKey: Self.removedBuiltInsKey) ?? [])
         let folders = (try? FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)) ?? []
         pets = folders.compactMap { folder in
             guard let id = UUID(uuidString: folder.lastPathComponent),
@@ -79,12 +86,24 @@ final class DeskPetLibrary {
         sortPets()
     }
 
-    func remove(_ pet: StoredDeskPet) throws {
-        guard pets.contains(where: { $0.id == pet.id }) else { return }
-        try FileManager.default.removeItem(at: folder(for: pet.id))
-        pets.removeAll { $0.id == pet.id }
-        if UserDefaults.standard.string(forKey: PetDefaults.style) == pet.id.uuidString {
-            UserDefaults.standard.set("rabbit", forKey: PetDefaults.style)
+    func remove(_ style: DeskPetStyle) throws {
+        switch style {
+        case .rabbit, .kuroCat:
+            guard removedBuiltIns.insert(style.id).inserted else { return }
+            UserDefaults.standard.set(removedBuiltIns.sorted(), forKey: Self.removedBuiltInsKey)
+        case .custom(let pet):
+            guard pets.contains(where: { $0.id == pet.id }) else { return }
+            try FileManager.default.removeItem(at: folder(for: pet.id))
+            pets.removeAll { $0.id == pet.id }
+            if preview?.id == pet.id { preview = nil }
+        }
+
+        let defaults = UserDefaults.standard
+        let selected = defaults.string(forKey: PetDefaults.style) ?? DeskPetStyle.rabbit.id
+        if selected == style.id || styles.isEmpty {
+            let replacement = styles.first
+            defaults.set(replacement?.id ?? "", forKey: PetDefaults.style)
+            if replacement == nil { defaults.set(false, forKey: PetDefaults.enabled) }
         }
     }
 

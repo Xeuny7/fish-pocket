@@ -730,6 +730,7 @@ struct BotSetupView: View {
 /// A look for a Bot without a photo: one of the characters in one of the team's colours.
 struct BotLookPicker: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.botSettingsContrast) private var contrast
     /// A character's id; anything else (a photo, the app's mascot): none of these is picked.
     @Binding var shape: String?
     @Binding var color: String?
@@ -741,29 +742,48 @@ struct BotLookPicker: View {
             // The whale stays the main Bot's.
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 52, maximum: 64), spacing: 6)], spacing: 10) {
                 ForEach(BotCharacter.all.filter { $0.id != "whale" }) { character in
+                    let picked = shape == character.id
                     Button { Haptics.select(); shape = character.id } label: {
-                        BotMark(character: character, color: ink, size: 40, ringed: shape == character.id)
-                            .scaleEffect(shape == character.id ? 0.86 : 1)
+                        BotMark(character: character, color: ink, size: 40, ringed: picked && !contrast)
+                            .scaleEffect(picked ? 0.86 : 1)
+                            .frame(width: 40, height: 44)
+                            .botSettingsControl(selected: picked)
                             .frame(width: 52, height: 52)
+                            .overlay(alignment: .bottomTrailing) {
+                                if contrast && picked { BotSettingsChoiceMark() }
+                            }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(character.id)
-                    .accessibilityAddTraits(shape == character.id ? .isSelected : [])
+                    .accessibilityAddTraits(picked ? .isSelected : [])
                 }
             }
             .animation(.spring(response: 0.3, dampingFraction: 0.6), value: shape)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 44, maximum: 56), spacing: 6)], spacing: 12) {
                 ForEach(team.colorKeys, id: \.self) { key in
+                    let picked = color == key
+                    let swatch = BotInk.color(key) ?? Palette.secondary
                     Button { Haptics.select(); color = key } label: {
-                        Circle().fill(BotInk.color(key) ?? Palette.secondary).frame(width: 26, height: 26)
-                            .overlay(Circle().stroke(BotInk.color(key) ?? Palette.secondary, lineWidth: color == key ? 2 : 0).padding(-5))
+                        Circle().fill(swatch).frame(width: 26, height: 26)
+                            .overlay {
+                                if contrast {
+                                    Circle().strokeBorder(BotSettingsColor.edge, lineWidth: 1)
+                                } else if picked {
+                                    Circle().stroke(swatch, lineWidth: 2).padding(-5)
+                                }
+                            }
+                            .frame(width: 32, height: 36)
+                            .botSettingsControl(selected: picked)
                             .frame(width: 44, height: 44)
+                            .overlay(alignment: .bottomTrailing) {
+                                if contrast && picked { BotSettingsChoiceMark() }
+                            }
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(key)
-                    .accessibilityAddTraits(color == key ? .isSelected : [])
+                    .accessibilityAddTraits(picked ? .isSelected : [])
                 }
             }
         }

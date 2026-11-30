@@ -23,28 +23,45 @@ struct BotTextPage: View {
         let over = limit.map { trimmed.count > $0 } ?? false
         Form {
             Section {
-                if multiline {
-                    TextField(placeholder, text: $text, axis: .vertical)
-                        .lineLimit(6...)
-                        .focused($focused)
-                } else {
-                    TextField(placeholder, text: $text)
-                        .focused($focused)
-                        .submitLabel(.done)
-                        .onSubmit { if canSave(trimmed, over: over) { commit(trimmed) } }
+                Group {
+                    if multiline {
+                        TextField(placeholder, text: $text, prompt: prompt, axis: .vertical)
+                            .focused($focused)
+                            .lineLimit(6...)
+                    } else {
+                        TextField(placeholder, text: $text, prompt: prompt)
+                            .focused($focused)
+                            .submitLabel(.done)
+                            .onSubmit { if canSave(trimmed, over: over) { commit(trimmed) } }
+                    }
+                }
+                .foregroundStyle(BotSettingsColor.ink)
+                .tint(BotSettingsColor.focus)
+                .padding(12)
+                .background(BotSettingsColor.surface, in: RoundedRectangle(cornerRadius: 10))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10)
+                        .strokeBorder(focused ? BotSettingsColor.focus : BotSettingsColor.edge,
+                                      lineWidth: focused ? 2 : 1)
+                        .allowsHitTesting(false)
                 }
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
-                    if let note { Text(note) }
-                    if let limit, over { Text("最多 \(limit) 个字").foregroundStyle(Palette.removed) }
+                    if let note { Text(note).foregroundStyle(BotSettingsColor.detail) }
+                    if let limit, over { Text("最多 \(limit) 个字").foregroundStyle(BotSettingsColor.ink) }
                 }
             }
+            .listRowBackground(Color.clear)
         }
         .groupedList()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .saveToolbar(canSave: canSave(trimmed, over: over), saving: saving) { commit(trimmed) }
         .onAppear { text = value; focused = true }
+    }
+
+    private var prompt: Text {
+        Text(placeholder).foregroundColor(BotSettingsColor.detail)
     }
 
     private func canSave(_ trimmed: String, over: Bool) -> Bool {
@@ -84,17 +101,19 @@ struct BotModelPage: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(model["name"].string ?? ref).foregroundStyle(Palette.ink)
+                                Text(model["name"].string ?? ref).foregroundStyle(BotSettingsColor.ink)
                                 HStack(spacing: 6) {
                                     if let provider = model["providerName"].string { Text(provider) }
-                                    if model["needsKey"].bool == true { Text("缺少 API Key").foregroundStyle(Palette.removed) }
+                                    if model["needsKey"].bool == true { Text("缺少 API Key").foregroundStyle(BotSettingsColor.error) }
                                 }
-                                .font(.caption).foregroundStyle(Palette.secondary)
+                                .font(.caption).foregroundStyle(BotSettingsColor.detail)
                             }
                             Spacer()
-                            if saving == ref { ProgressView() } else if bot?.model == ref { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                            if saving == ref { ProgressView() } else if bot?.model == ref { Image(systemName: "checkmark").foregroundStyle(BotSettingsColor.ink) }
                         }
+                        .botSettingsControl(selected: bot?.model == ref)
                     }
+                    .accessibilityAddTraits(bot?.model == ref ? .isSelected : [])
                     .disabled(saving != nil)
                 }
             } footer: {
@@ -156,7 +175,8 @@ struct BotEffortPage: View {
     }
 
     private func row(id: String?, name: String, detail: String?, bot: BotInfo?) -> some View {
-        Button {
+        let selected = bot.map { $0.effort == id } ?? false
+        return Button {
             guard let bot, id != bot.effort else { return }
             saving = .some(id)
             Task {
@@ -166,13 +186,15 @@ struct BotEffortPage: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(name).foregroundStyle(Palette.ink)
-                    if let detail, !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(Palette.secondary) }
+                    Text(name).foregroundStyle(BotSettingsColor.ink)
+                    if let detail, !detail.isEmpty { Text(detail).font(.caption).foregroundStyle(BotSettingsColor.detail) }
                 }
                 Spacer()
-                if saving == .some(id) { ProgressView() } else if bot?.effort == id { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                if saving == .some(id) { ProgressView() } else if selected { Image(systemName: "checkmark").foregroundStyle(BotSettingsColor.ink) }
             }
+            .botSettingsControl(selected: selected)
         }
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .disabled(saving != nil)
     }
 }
@@ -198,13 +220,15 @@ struct BotPermissionPage: View {
                     } label: {
                         HStack(spacing: 12) {
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(SettingsView.permissionName(option)).foregroundStyle(Palette.ink)
-                                if let detail = option["description"].string { Text(detail).font(.caption).foregroundStyle(Palette.secondary) }
+                                Text(SettingsView.permissionName(option)).foregroundStyle(BotSettingsColor.ink)
+                                if let detail = option["description"].string { Text(detail).font(.caption).foregroundStyle(BotSettingsColor.detail) }
                             }
                             Spacer()
-                            if saving == value { ProgressView() } else if current == value { Image(systemName: "checkmark").foregroundStyle(Palette.ink) }
+                            if saving == value { ProgressView() } else if current == value { Image(systemName: "checkmark").foregroundStyle(BotSettingsColor.ink) }
                         }
+                        .botSettingsControl(selected: current == value)
                     }
+                    .accessibilityAddTraits(current == value ? .isSelected : [])
                     .disabled(saving != nil)
                 }
             } footer: {
@@ -273,15 +297,22 @@ struct BotAppearanceSheet: View {
                     .groupedRow()
                     if !library.isEmpty {
                         Section("用过的照片") {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 58, maximum: 72), spacing: 10)], spacing: 10) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 64, maximum: 72), spacing: 10)], spacing: 10) {
                                 ForEach(library, id: \.["id"]) { item in
                                     if let url = item["image"].string, let image = BotPicture.image(url) {
+                                        let selected = bot.avatarImage == url
                                         Button { save(bot, avatar: ["image": .string(url)]) } label: {
                                             Image(uiImage: image).resizable().scaledToFill()
                                                 .frame(width: 52, height: 52).clipShape(Circle())
-                                                .overlay(Circle().stroke(Palette.ink, lineWidth: bot.avatarImage == url ? 2.5 : 0).padding(-3))
+                                                .overlay { Circle().strokeBorder(BotSettingsColor.edge, lineWidth: 1) }
+                                                .botSettingsControl(selected: selected)
+                                                .overlay(alignment: .bottomTrailing) {
+                                                    if selected { BotSettingsChoiceMark() }
+                                                }
                                         }
                                         .buttonStyle(.plain)
+                                        .accessibilityLabel(item["name"].string ?? String(localized: "头像"))
+                                        .accessibilityAddTraits(selected ? .isSelected : [])
                                         .contextMenu {
                                             Button("从照片库移除", systemImage: "trash", role: .destructive) { Task { await remove(item) } }
                                         }

@@ -72,7 +72,7 @@ struct PluginIcon: View {
             } else if let source, let image = Self.decode(source) {
                 Image(uiImage: image).resizable().scaledToFit()
             } else if let source, source.hasPrefix("http"), let url = URL(string: source) {
-                RemoteIcon(url: url) { fallback }
+                RemoteIcon(url: url) { fallback }.id(url)
             } else if let source, source.lowercased().hasSuffix(".svg") {
                 SVGIconView(source: source)
             } else {
@@ -126,7 +126,16 @@ private struct SVGIconView: UIViewRepresentable {
 
     private static let store = WKWebsiteDataStore.nonPersistent()
 
-    func makeUIView(context: Context) -> WKWebView {
+    func makeUIView(context: Context) -> UIView {
+        let container = UIView()
+        let fallback = UIImageView(image: UIImage(systemName: "puzzlepiece.extension"))
+        fallback.contentMode = .center
+        fallback.tintColor = UIColor(Palette.secondary)
+        fallback.preferredSymbolConfiguration = UIImage.SymbolConfiguration(scale: .medium)
+        fallback.frame = container.bounds
+        fallback.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(fallback)
+        context.coordinator.fallback = fallback
         let configuration = WKWebViewConfiguration()
         configuration.suppressesIncrementalRendering = true
         // One store: a store per icon would mean a web content process per icon.
@@ -137,22 +146,50 @@ private struct SVGIconView: UIViewRepresentable {
         view.scrollView.backgroundColor = .clear
         view.scrollView.isScrollEnabled = false
         view.isUserInteractionEnabled = false
-        return view
+        view.isHidden = true
+        view.navigationDelegate = context.coordinator
+        view.frame = container.bounds
+        view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        container.addSubview(view)
+        context.coordinator.webView = view
+        return container
     }
 
-    func updateUIView(_ view: WKWebView, context: Context) {
-        guard context.coordinator.loaded != source else { return }
-        context.coordinator.loaded = source
-        let escaped = source.replacingOccurrences(of: "\"", with: "%22")
-        view.loadHTMLString(
-            "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='referrer' content='no-referrer'></head><body style='margin:0;background:transparent'><img src=\"\(escaped)\" style='width:100%;height:100%;object-fit:contain'></body></html>",
+    func updateUIView(_ container: UIView, context: Context) {
+        let coordinator = context.coordinator
+        guard let view = coordinator.webView, coordinator.loaded != source else { return }
+        coordinator.loaded = source
+        coordinator.fallback?.isHidden = false
+        view.isHidden = true
+        let escaped = source.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "\"", with: "&quot;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+        coordinator.navigation = view.loadHTMLString(
+            "<html><head><meta name='viewport' content='width=device-width,initial-scale=1'><meta name='referrer' content='no-referrer'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'\"></head><body style='margin:0;background:transparent'><img src=\"\(escaped)\" style='width:100%;height:100%;object-fit:contain'></body></html>",
             baseURL: nil
         )
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
-    final class Coordinator { var loaded: String? }
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        weak var webView: WKWebView?
+        weak var fallback: UIImageView?
+        var loaded: String?
+        var navigation: WKNavigation?
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            guard self.navigation === navigation else { return }
+            let requested = loaded
+            Task {
+                let ready = try? await webView.evaluateJavaScript("document.images[0]?.naturalWidth > 0") as? Bool
+                guard loaded == requested, self.navigation === navigation, ready == true else { return }
+                fallback?.isHidden = true
+                webView.isHidden = false
+            }
+        }
+    }
 }
 
 /// A small status tag on a card.

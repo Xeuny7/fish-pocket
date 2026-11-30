@@ -96,10 +96,12 @@ struct CallVoiceRow: View {
     /// What the sample line says it is for.
     var purpose: VoicePreview.Purpose = .call
     let select: () -> Void
+    @Environment(\.botSettingsContrast) private var botContrast
     @State private var speech = VolcSpeech.shared
     @State private var preview = VoicePreview.shared
 
     var body: some View {
+        let ink = botContrast ? BotSettingsColor.ink : Palette.ink
         HStack(spacing: 12) {
             Button {
                 Haptics.select()
@@ -107,17 +109,20 @@ struct CallVoiceRow: View {
             } label: {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: voice.name).foregroundStyle(Palette.ink)
-                        Text(voice.kind).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: voice.name).foregroundStyle(ink)
+                        Text(voice.kind).font(.caption)
+                            .foregroundStyle(botContrast ? BotSettingsColor.detail : Color.secondary)
                     }
                     Spacer(minLength: 8)
                     if selected {
-                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(ink)
                     }
                 }
+                .botSettingsControl(selected: selected)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             Button {
                 Haptics.tap()
                 if preview.playing == voice.id { preview.stop() } else { preview.play(voice, for: purpose) }
@@ -128,10 +133,11 @@ struct CallVoiceRow: View {
                     } else {
                         Image(systemName: preview.playing == voice.id ? "stop.circle.fill" : "play.circle")
                             .font(.system(size: 22))
-                            .foregroundStyle(Palette.ink)
+                            .foregroundStyle(ink)
                     }
                 }
                 .frame(width: 30, height: 30)
+                .botSettingsControl()
                 .hitTarget()
             }
             .buttonStyle(.plain)
@@ -231,26 +237,30 @@ private struct ReadingVoiceRow: View {
     let selected: Bool
     @Binding var trying: DeepSeekSpeech.Voice?
     let select: () -> Void
+    @Environment(\.botSettingsContrast) private var botContrast
     @State private var reading = ReadAloud.shared
 
     private var playing: Bool { reading.speaking && trying == voice }
 
     var body: some View {
+        let ink = botContrast ? BotSettingsColor.ink : Palette.ink
         HStack(spacing: 12) {
             Button {
                 Haptics.select()
                 select()
             } label: {
                 HStack(spacing: 12) {
-                    Text(voice.title).foregroundStyle(Palette.ink)
+                    Text(voice.title).foregroundStyle(ink)
                     Spacer(minLength: 8)
                     if selected {
-                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                        Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(ink)
                     }
                 }
+                .botSettingsControl(selected: selected)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
             Button {
                 Haptics.tap()
                 let stopping = playing
@@ -261,8 +271,9 @@ private struct ReadingVoiceRow: View {
             } label: {
                 Image(systemName: playing ? "stop.circle.fill" : "play.circle")
                     .font(.system(size: 22))
-                    .foregroundStyle(Palette.ink)
+                    .foregroundStyle(ink)
                     .frame(width: 30, height: 30)
+                    .botSettingsControl()
                     .hitTarget()
             }
             .buttonStyle(.plain)
@@ -277,25 +288,30 @@ private struct DefaultVoiceRow: View {
     let current: String
     let selected: Bool
     let select: () -> Void
+    @Environment(\.botSettingsContrast) private var botContrast
 
     var body: some View {
+        let ink = botContrast ? BotSettingsColor.ink : Palette.ink
         Button {
             Haptics.select()
             select()
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("跟随默认").foregroundStyle(Palette.ink)
-                    Text(verbatim: current).font(.caption).foregroundStyle(.secondary)
+                    Text("跟随默认").foregroundStyle(ink)
+                    Text(verbatim: current).font(.caption)
+                        .foregroundStyle(botContrast ? BotSettingsColor.detail : Color.secondary)
                 }
                 Spacer(minLength: 8)
                 if selected {
-                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(Palette.ink)
+                    Image(systemName: "checkmark").font(.body.weight(.semibold)).foregroundStyle(ink)
                 }
             }
+            .botSettingsControl(selected: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

@@ -33,6 +33,7 @@ struct ModelSettingsPage: View {
             } footer: {
                 Text("几种方式相互独立，配置任意一种就能开始对话。")
             }
+            .settingsRows(fill: Palette.field)
 
             Section {
                 NavigationLink { ModelProvidersPage() } label: { row("模型", "cpu", defaultModel ?? "") }
@@ -61,7 +62,16 @@ struct ModelSettingsPage: View {
                     }
                 }
             }
+            .settingsRows(fill: Palette.field)
+
+            Section {
+                NavigationLink { SettingsView(pushed: true).settingsStyle() } label: {
+                    row("设置", "gearshape")
+                }
+            }
+            .settingsRows(fill: Palette.field)
         }
+        .groupedList()
         .navigationTitle("模型设置")
         .navigationBarTitleDisplayMode(.inline)
         .alert("启用完全权限？", isPresented: $confirmingFullAccess) {
@@ -86,9 +96,9 @@ struct ModelSettingsPage: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Fish Pocket 账号")
                     if !account.signedIn {
-                        Text("登录后，模型、语音、生图一键都用积分").font(.footnote).foregroundStyle(.secondary)
+                        Text("登录后，模型、语音、生图一键都用积分").font(.footnote).foregroundStyle(Palette.secondary)
                     } else if FishPocketEverywhere.applied(app) {
-                        Text("模型、语音、生图都用积分").font(.footnote).foregroundStyle(.secondary)
+                        Text("模型、语音、生图都用积分").font(.footnote).foregroundStyle(Palette.secondary)
                     }
                 }
             } icon: {
@@ -97,17 +107,13 @@ struct ModelSettingsPage: View {
             Spacer(minLength: 8)
             Text(account.signedIn ? (account.balance.map { String(localized: "\($0) 积分") } ?? String(localized: "已登录")) : String(localized: "未登录"))
                 .lineLimit(1)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Palette.secondary)
                 .layoutPriority(1)
         }
     }
 
     private func row(_ title: LocalizedStringKey, _ icon: String, _ value: String = "") -> some View {
-        LabeledContent {
-            Text(value).lineLimit(1)
-        } label: {
-            Label(title, systemImage: icon)
-        }
+        SettingsRowLabel(title, icon: icon, value: value)
     }
 
     /// 朗读's value: the voice, Volcengine's being the call's, or 未设置 until it can be reached.

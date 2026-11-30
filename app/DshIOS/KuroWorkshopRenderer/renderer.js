@@ -7296,28 +7296,25 @@
   // --- Decorations (anchored PNG stickers, exact parity with native CatRenderer.drawDecorations) ---
   const decoImageCache = new Map();
 
-  function getDecorationImage(pngB64) {
+  function getDecorationImage(pngB64, preload = false) {
     if (!pngB64) return null;
-    let entry = decoImageCache.get(pngB64);
-    if (!entry) {
-      const img = new Image();
-      entry = { img, loaded: false };
-      img.onload = () => { entry.loaded = true; };
+    let img = decoImageCache.get(pngB64);
+    if (!img) {
+      img = new Image();
       img.src = pngB64.startsWith('data:') ? pngB64 : `data:image/png;base64,${pngB64}`;
-      decoImageCache.set(pngB64, entry);
+      decoImageCache.set(pngB64, img);
       if (decoImageCache.size > 64) {
         const firstKey = decoImageCache.keys().next().value;
         decoImageCache.delete(firstKey);
       }
     }
-    return entry.img.complete && entry.img.naturalWidth > 0 ? entry.img : null;
+    return preload || (img.complete && img.naturalWidth > 0) ? img : null;
   }
 
-  function preloadDecorations(decorations) {
-    if (!decorations) return;
-    for (const d of decorations) {
-      if (d && d.png) getDecorationImage(d.png);
-    }
+  async function preloadDecorations(decorations) {
+    const images = (decorations || []).map(deco => getDecorationImage(deco?.png, true)).filter(Boolean);
+    // A thumbnail draws just once, so its stickers must finish decoding before that draw.
+    await Promise.allSettled(images.map(img => img.decode()));
   }
 
   function getDecorationTransform(deco, skin, seatX, seatY, headCenter, state, decoAnchors) {

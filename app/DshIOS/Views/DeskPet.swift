@@ -53,10 +53,18 @@ enum DeskPetStyle: Equatable {
     }
 
     @MainActor
-    init(id: String, library: DeskPetLibrary) {
-        if id == Self.kuroCat.id { self = .kuroCat }
-        else if let pet = library.pets.first(where: { $0.id.uuidString == id }) { self = .custom(pet) }
-        else { self = .rabbit }
+    init?(id: String, library: DeskPetLibrary) {
+        let styles = library.styles
+        guard let selected = styles.first(where: { $0.id == id }) ?? styles.first else { return nil }
+        self = selected
+    }
+
+    var usesKuroCat: Bool {
+        switch self {
+        case .rabbit: false
+        case .kuroCat: true
+        case .custom(let pet): pet.workshop != nil
+        }
     }
 
     func dimensions(for side: CGFloat) -> CGSize {
@@ -152,10 +160,8 @@ enum PetDefaults {
     static let enabled = "dsh.deskPet.enabled"
     @MainActor
     static var kuroCatSelected: Bool {
-        let selected = UserDefaults.standard.string(forKey: style)
-        return selected == "kuroCat" || DeskPetLibrary.shared.pets.contains {
-            $0.workshop != nil && $0.id.uuidString == selected
-        }
+        let selected = UserDefaults.standard.string(forKey: style) ?? DeskPetStyle.rabbit.id
+        return DeskPetStyle(id: selected, library: .shared)?.usesKuroCat == true
     }
 
     @MainActor
@@ -256,8 +262,9 @@ struct DeskPetLayer: View {
     @AppStorage(PetDefaults.style) private var style = "rabbit"
 
     var body: some View {
-        if enabled && scenePhase == .active && !covered {
-            ActiveDeskPet(model: model, obstacles: obstacles, style: DeskPetStyle(id: style, library: .shared))
+        if enabled && scenePhase == .active && !covered,
+           let selected = DeskPetStyle(id: style, library: .shared) {
+            ActiveDeskPet(model: model, obstacles: obstacles, style: selected)
         }
     }
 }
@@ -423,13 +430,20 @@ struct DeskPetSettingsPage: View {
     @AppStorage(PetDefaults.y) private var y = 1.0
 
     var body: some View {
+        let selected = DeskPetStyle(id: style, library: .shared)
         List {
             Section {
-                Toggle("显示桌宠", isOn: $enabled)
+                Toggle("显示桌宠", isOn: Binding(get: { enabled && selected != nil }, set: { enabled = $0 }))
+                    .disabled(selected == nil)
             }
             .groupedRow()
             Section("桌宠外观") {
-                DeskPetGallery(style: $style, enabled: $enabled)
+                if DeskPetLibrary.shared.styles.isEmpty {
+                    Text("还没有桌宠，可从工坊下载或导入。")
+                        .foregroundStyle(Palette.secondary)
+                } else {
+                    DeskPetGallery(style: $style, enabled: $enabled)
+                }
             }
             .groupedRow()
             Section {
@@ -462,11 +476,11 @@ struct DeskPetSettingsPage: View {
                 Text("桌宠显示在本机会话和 Bot 聊天中。拖动它可改变位置。")
             }
             .groupedRow()
-            if enabled {
+            if enabled, let selected {
                 Section {
                     HStack {
                         Spacer(minLength: 0)
-                        DeskPetStyle(id: style, library: .shared).sprite(activity: .resting)
+                        selected.sprite(activity: .resting)
                             .frame(width: CGFloat(size), height: CGFloat(size))
                             .accessibilityHidden(true)
                         Spacer(minLength: 0)
@@ -702,8 +716,8 @@ struct DraftDeskPet: View {
     @AppStorage(PetDefaults.size) private var size = PetDefaults.initialSize
 
     var body: some View {
-        if enabled {
-            DeskPetStyle(id: style, library: .shared).sprite(activity: .resting, stroke: stroke)
+        if enabled, let selected = DeskPetStyle(id: style, library: .shared) {
+            selected.sprite(activity: .resting, stroke: stroke)
                 .frame(width: CGFloat(min(size, 72)), height: CGFloat(min(size, 72)))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.horizontal, 12)

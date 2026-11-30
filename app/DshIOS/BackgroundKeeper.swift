@@ -25,10 +25,16 @@ final class BackgroundKeeper {
     /// Matches `BGTaskSchedulerPermittedIdentifiers` in project.yml.
     private static let taskPrefix = (Bundle.main.bundleIdentifier ?? "com.wsw.dsh-ios") + ".task"
 
+    static var supportsContinuedProcessing: Bool {
+        guard #available(iOS 26.0, *) else { return false }
+        let identifiers = Bundle.main.object(forInfoDictionaryKey: "BGTaskSchedulerPermittedIdentifiers") as? [String]
+        return identifiers?.contains("\(taskPrefix).*") == true
+    }
+
     /// Silent audio.
     var enabled: Bool { UserDefaults.standard.object(forKey: Self.enabledKey) as? Bool ?? true }
     /// Continued-processing tasks.
-    var continuedEnabled: Bool { UserDefaults.standard.bool(forKey: Self.continuedKey) }
+    var continuedEnabled: Bool { Self.supportsContinuedProcessing && UserDefaults.standard.bool(forKey: Self.continuedKey) }
 
     private var inBackground = false
     /// A voice call is on (`setCallActive`).

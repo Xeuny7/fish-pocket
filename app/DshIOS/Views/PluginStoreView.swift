@@ -345,7 +345,7 @@ private struct StoreDiscoverPage: View {
     }
 
     private func row(_ entry: StoreEntry) -> some View {
-        StoreRow(entry: entry, model: model, wide: wide) { choice = $0 }
+        StoreRow(entry: entry, model: model) { choice = $0 }
     }
 
     // MARK: Filters
@@ -435,101 +435,50 @@ private struct StoreDiscoverPage: View {
     }
 }
 
-/// A plugin's picture: its icon when it ships one, else a letter of its name. Most indexes have
-/// no icons, and one glyph repeated down a list would tell the rows apart less than this does.
+/// The market uses the shared plugin glyph whenever no artwork is available.
 struct StoreArt: View {
-    let name: String
     var icon: String?
     var size: CGFloat = 44
 
-    private var letter: String {
-        let bare = (name.components(separatedBy: "/").last ?? name).replacingOccurrences(of: #"^dsh-"#, with: "", options: .regularExpression)
-        return String(bare.prefix(1)).uppercased()
-    }
-
     var body: some View {
-        if let icon {
-            PluginIcon(source: icon, size: size - 12)
-        } else {
-            Text(letter)
-                .font(.system(size: size * 0.41, weight: .semibold))
-                .foregroundStyle(Palette.secondary)
-                .frame(width: size, height: size)
-                .background(Palette.bubble, in: RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
-                .accessibilityHidden(true)
-        }
+        PluginIcon(source: icon, size: size - 12)
     }
 }
 
 private struct StoreRow: View {
     @Environment(AppModel.self) private var app
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let entry: StoreEntry
     let model: PluginStoreModel
-    let wide: Bool
     let install: (MarketChoice) -> Void
 
-    private var metadata: JSON { model.market.result?["metadata"] ?? .null }
-
     var body: some View {
-        let stack = wide && !dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(HStackLayout(spacing: 10))
-            : AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
-        return stack {
+        HStack(spacing: 8) {
             NavigationLink {
                 StoreEntryDetail(listing: entry, model: model, install: install)
             } label: {
-                HStack(spacing: 12) {
-                    StoreArt(name: entry.name, icon: entry.icon)
+                HStack(spacing: 8) {
+                    StoreArt(icon: entry.icon, size: 40).fixedSize()
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(entry.displayName).font(.callout).foregroundStyle(Palette.ink)
+                        Text(entry.displayName).font(.callout.weight(.medium)).foregroundStyle(Palette.ink)
+                            .accessibilityAddTraits(.isHeader)
                         if let summary = entry.summary {
                             Text(summary).font(.footnote).foregroundStyle(Palette.secondary)
                         }
-                        Text(meta).font(.caption).foregroundStyle(Palette.secondary)
-                        if !labels.isEmpty { tags.padding(.top, 2) }
+                        if !meta.isEmpty { Text(meta).font(.caption).foregroundStyle(Palette.secondary) }
                     }
-                    .fixedSize(horizontal: false, vertical: true)
-                    Spacer(minLength: 0)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if wide && !dynamicTypeSize.isAccessibilitySize {
-                action
-            } else {
-                action.frame(maxWidth: .infinity, alignment: .trailing)
-            }
+            action.layoutPriority(1)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: wide ? 86 : 74, alignment: .leading)
-        .featurePanel(cornerRadius: 18)
-    }
-
-    /// The labels the market declares, by title. Some indexes give a plugin half a dozen (what it
-    /// may do): a line of their own, a few of them, so the name keeps its room.
-    private var labels: [String] { entry.labels.compactMap { localized(metadata["labels"][$0]["title"]) } }
-
-    /// As many whole tags as the row has room for, and a count of the rest.
-    private var tags: some View {
-        ViewThatFits(in: .horizontal) {
-            tagLine(3)
-            tagLine(2)
-            tagLine(1)
-            VStack(alignment: .leading, spacing: 4) {
-                if let first = labels.first { PluginTag(text: first) }
-                if labels.count > 1 { PluginTag(text: "+\(labels.count - 1)") }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func tagLine(_ count: Int) -> some View {
-        HStack(spacing: 4) {
-            ForEach(labels.prefix(count), id: \.self) { PluginTag(text: $0).fixedSize() }
-            if labels.count > count { PluginTag(text: "+\(labels.count - count)").fixedSize() }
-        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .frame(minHeight: 60)
+        .featurePanel(cornerRadius: 16)
     }
 
     private var meta: String {
@@ -552,8 +501,11 @@ private struct StoreRow: View {
                     Text("安装")
                         .font(.subheadline.weight(.semibold))
                         .foregroundStyle(Palette.ink)
-                        .padding(.horizontal, 14)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .padding(.horizontal, 10)
                         .frame(minHeight: 34)
+                        .frame(maxWidth: 104)
                         .background(Palette.control, in: Capsule())
                         .hitTarget()
                 }
@@ -567,7 +519,10 @@ private struct StoreRow: View {
 
     private func note(_ text: String) -> some View {
         Text(text).font(.footnote.weight(.medium)).foregroundStyle(Palette.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+            .lineLimit(1)
+            .minimumScaleFactor(0.65)
+            .truncationMode(.tail)
+            .frame(maxWidth: 104, alignment: .trailing)
     }
 
     /// An entry on this device opens its page in 已安装.
@@ -690,11 +645,7 @@ private struct StorePackageRow: View {
             PluginDetailView(name: package.name).storeWebButton()
         } label: {
             HStack(spacing: 12) {
-                if package.official {
-                    PluginIcon(source: package.icon, size: 32)
-                } else {
-                    StoreArt(name: package.name, icon: package.icon)
-                }
+                StoreArt(icon: package.icon, size: 40).fixedSize()
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(package.title).font(.callout).foregroundStyle(Palette.ink).lineLimit(1)
@@ -709,19 +660,27 @@ private struct StorePackageRow: View {
                         Text(summary).font(.footnote).foregroundStyle(Palette.secondary).lineLimit(1)
                     }
                 }
-                Spacer(minLength: 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if app.plugins.isBusy(package) {
                     ProgressView()
-                } else if let state {
-                    Text(state).font(.footnote).foregroundStyle(package.stalled ? Palette.removed : Palette.secondary).fixedSize()
+                } else {
+                    Text(state).font(.footnote)
+                        .foregroundStyle(package.stalled || package.problem ? Palette.removed : Palette.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
+                        .truncationMode(.tail)
+                        .frame(maxWidth: 104, alignment: .trailing)
+                        .layoutPriority(1)
                 }
             }
             .padding(.vertical, 3)
         }
     }
 
-    private var state: String? {
-        guard package.availability != "missing" else { return nil }
+    private var state: String {
+        if package.availability == "missing" {
+            return package.installed ? String(localized: "包不可用") : String(localized: "未安装")
+        }
         if package.stalled { return String(localized: "未运行") }
         return package.enabled ? String(localized: "已启用") : String(localized: "已停用")
     }

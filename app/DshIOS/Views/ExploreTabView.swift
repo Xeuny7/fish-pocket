@@ -10,6 +10,7 @@ struct ExploreTabView: View {
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openURL
     @Environment(\.openSession) private var openSession
     @Binding var path: [Route]
     @State private var phoneControl = PhoneControlService()
@@ -29,6 +30,7 @@ struct ExploreTabView: View {
                 .groupedRow()
                 Section {
                     settingsLink(.models, "模型设置", .models, detail: "账号、模型、语音、生图和访问模式")
+                    settingsLink(.settings, "设置", .settings)
                     settingsLink(.deskPet, "桌宠", .deskPet)
                 } header: {
                     Text("常用设置").foregroundStyle(Palette.secondary)
@@ -63,10 +65,12 @@ struct ExploreTabView: View {
                     }
                     .foregroundStyle(Palette.ink)
                     row(.share, Text("分享 Fish Pocket"), .share, "海报、二维码或链接")
-                    // Shown when the service says so, and in Chinese only: the goods are sold in
-                    // mainland China and the page is in Chinese, so the words are not translated.
-                    if app.fishPocket.shopEntry && AppLinks.shopsHere {
-                        Link(destination: AppLinks.shop) {
+                    // The optional account service controls the entry in its own builds.
+                    if AppLinks.showsShop(in: app.fishPocket) {
+                        Button {
+                            Haptics.tap()
+                            if InAppSafari.open(AppLinks.shop) == nil { openURL(AppLinks.shop) }
+                        } label: {
                             label(Text(verbatim: "实物小店"), .shop, Text(verbatim: "一碰就打开 App 的 NFC 卡片和挂件")) { leavesArrow }
                         }
                         .foregroundStyle(Palette.ink)
@@ -114,7 +118,7 @@ struct ExploreTabView: View {
                 case .watch: WatchSetupPage()
                 case .shortcuts: ShortcutsGuidePage()
                 case .share: ShareAppPage()
-                case .settings: SettingsView(pushed: true)
+                case .settings: SettingsView(pushed: true).settingsStyle()
                 case .deskPet: DeskPetSettingsPage()
                 }
             }

@@ -16,6 +16,7 @@ struct WorkshopEntry: Decodable, Identifiable, Sendable {
     let author: String
     let authorUrl: String?
     let description: String?
+    let previewPath: String?
     let paletteSummary: [String]?
     let colors: [String: StringOrBool]?
     var id: String { slug }
@@ -77,10 +78,30 @@ enum KuroWorkshop {
     }
 
     static func asset(_ entry: WorkshopEntry, kind: Kind) async throws -> Data {
-        guard !entry.slug.isEmpty, entry.slug.utf8.count <= 100, entry.slug.utf8.allSatisfy({
-            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
-        }) else { throw AssetError.invalid }
+        guard validSlug(entry.slug) else { throw AssetError.invalid }
         return try await download([kind.rawValue, entry.slug, kind.file], limit: kind == .cats ? 8 << 20 : 64 << 10)
+    }
+
+    static func preview(_ entry: WorkshopEntry, kind: Kind) async throws -> Data? {
+        guard validSlug(entry.slug), let path = entry.previewPath else { return nil }
+        let prefix = "\(kind.rawValue)/\(entry.slug)/"
+        let relative = path.hasPrefix("./") ? String(path.dropFirst(2)) : path
+        guard relative.hasPrefix(prefix) else { return nil }
+        let filename = String(relative.dropFirst(prefix.count))
+        guard ["preview.png", "preview.gif", "preview.webp", "preview.jpg", "preview.jpeg"].contains(filename) else { return nil }
+        return try await download([kind.rawValue, entry.slug, filename], limit: 4 << 20)
+    }
+
+    // The workshop's illustrated cats use fixed artwork instead of the procedural skin renderer.
+    static func illustration(style: String) async throws -> Data? {
+        guard style == "damiao" || style == "naimi" else { return nil }
+        return try await download(["assets", "special", "\(style).png"], limit: 4 << 20)
+    }
+
+    private static func validSlug(_ slug: String) -> Bool {
+        !slug.isEmpty && slug.utf8.count <= 100 && slug.utf8.allSatisfy {
+            (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0) || $0 == 45 || $0 == 95
+        }
     }
 
     private static func download(_ path: [String], limit: Int) async throws -> Data {
@@ -129,7 +150,8 @@ struct WorkshopKeyboard: Codable, Equatable, Sendable {
     }
 
     static func isColor(_ value: String) -> Bool {
-        value.utf8.count == 7 && value.first == "#" && value.dropFirst().utf8.allSatisfy {
+        let digits = value.dropFirst().utf8
+        return value.first == "#" && (digits.count == 6 || digits.count == 8) && digits.allSatisfy {
             (48...57).contains($0) || (65...70).contains($0) || (97...102).contains($0)
         }
     }

@@ -106,6 +106,11 @@ enum AppLinks {
     static let shop = site.appending(path: "shop/")
     /// The 实物小店 row is for a Simplified Chinese interface only, the page's one language.
     static var shopsHere: Bool { Bundle.main.preferredLocalizations.first == "zh-Hans" }
+
+    @MainActor
+    static func showsShop(in account: FishPocketAccount) -> Bool {
+        shopsHere && (!account.available || account.shopEntry)
+    }
     /// 我的应用 › 添加到主屏幕: the page Safari puts an app on the home screen from (`MiniAppHomeScreen`).
     /// Installed apps all open this path, so it stays where it is on the website.
     static var addToHomeScreen: URL {

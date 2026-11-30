@@ -107,5 +107,28 @@
     running = animatePet;
   };
 
+  // Render a list thumbnail without touching the state of the animated pet.
+  window.workshopThumbnail = async (skinJSON, keyboardJSON, keyboardOnly) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 320;
+    canvas.height = keyboardOnly ? 168 : 284;
+    const ctx = canvas.getContext('2d');
+    if (keyboardOnly) {
+      renderer.drawKeyboardCardPreview(ctx, JSON.parse(keyboardJSON).colors);
+    } else {
+      const raw = JSON.parse(skinJSON);
+      if (!KuroSpec.validateRawSkin(raw).ok) return null;
+      if (['beagle', 'damiao', 'naimi'].includes(raw.renderStyle)) return null;
+      if ((raw.decorations || []).some(deco => !/^(?:data:image\/png;base64,)?[A-Za-z0-9+/=]+$/.test(deco.png))) return null;
+      const resolved = KuroSpec.resolveSkin(raw);
+      await renderer.preloadDecorations(resolved.decorations);
+      const themeID = keyboardJSON ? 'pocketListPreview' : 'classicMilk';
+      if (keyboardJSON) renderer.registerKeyboardTheme(themeID, JSON.parse(keyboardJSON).colors);
+      const preview = renderer.renderPreviewBase64(resolved, themeID);
+      return preview;
+    }
+    return canvas.toDataURL('image/png').split(',')[1];
+  };
+
   window.petThumbnail = () => context.canvas.toDataURL('image/png').split(',')[1];
 })();

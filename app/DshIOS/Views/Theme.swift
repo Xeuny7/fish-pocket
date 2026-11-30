@@ -101,12 +101,16 @@ private struct FeaturePanel: View {
     }
 }
 
-/// The appearance choice lives in the engine (`ui-theme.preference`, shared with the web and
-/// desktop clients). The app keeps the last value it read, because the screens shown while
-/// the engine starts need it before the engine can answer.
+/// The window reads the saved choice even before the engine can answer. A local change takes
+/// effect immediately and is mirrored to `ui-theme.preference` when the engine supports it.
 enum ThemePreference {
     static let key = "dsh.theme.preference"
+    static let pendingKey = "dsh.theme.pendingPreference"
     static let system = "system"
+
+    static func isValid(_ preference: String) -> Bool {
+        [system, "light", "dark"].contains(preference)
+    }
 
     static func style(_ preference: String) -> UIUserInterfaceStyle {
         switch preference {
@@ -257,6 +261,7 @@ extension EnvironmentValues {
     /// Settings context for views that still differentiate their system presentation.
     @Entry var systemLists = false
     @Entry var botSettingsAccent: Color? = nil
+    @Entry var botSettingsContrast = false
 }
 
 /// Every switch in the app: the system's, in its green. Left to the page's ink tint, the track is
@@ -323,7 +328,105 @@ struct GroupedListStyle: ViewModifier {
     }
 }
 
+enum BotSettingsColor {
+    static let ink = adaptive(0x172036, 0xF1F4FF)
+    static let detail = adaptive(0x39445C, 0xC3CDE3)
+    static let surface = adaptive(0xF5F7FF, 0x222B40)
+    static let selected = adaptive(0xE1EAFF, 0x2A3A58)
+    static let edge = adaptive(0x56637C, 0xB0BCD3)
+    static let focus = adaptive(0x244EAD, 0xACC5FF)
+    static let error = adaptive(0x8A252E, 0xFFC2C7)
+    static let switchMark = adaptive(0xFFFFFF, 0x172036)
+
+    private static func adaptive(_ light: UInt32, _ dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            return UIColor(red: CGFloat((hex >> 16) & 255) / 255,
+                           green: CGFloat((hex >> 8) & 255) / 255,
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+        })
+    }
+}
+
+struct BotSettingsSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            HStack(spacing: 12) {
+                configuration.label.foregroundStyle(BotSettingsColor.ink)
+                Spacer(minLength: 4)
+                Capsule()
+                    .fill(configuration.isOn ? BotSettingsColor.focus : BotSettingsColor.surface)
+                    .overlay { Capsule().strokeBorder(BotSettingsColor.edge, lineWidth: 1) }
+                    .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                        Image(systemName: configuration.isOn ? "checkmark.circle.fill" : "circle.fill")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(configuration.isOn ? BotSettingsColor.switchMark : BotSettingsColor.edge)
+                            .padding(.horizontal, 4)
+                    }
+                    .frame(width: 48, height: 28)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 36)
+            .contentShape(Rectangle())
+            .botSettingsControl()
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation {
+            Toggle(isOn: configuration.$isOn) { configuration.label }
+                .toggleStyle(.switch)
+        }
+    }
+}
+
+struct BotSettingsChoiceMark: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundStyle(BotSettingsColor.ink)
+            .frame(width: 17, height: 17)
+            .background(BotSettingsColor.surface, in: Circle())
+            .overlay { Circle().strokeBorder(BotSettingsColor.edge, lineWidth: 1) }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+private struct BotSettingsControl: ViewModifier {
+    @Environment(\.botSettingsContrast) private var contrast
+    @Environment(\.isFocused) private var focused
+    var selected: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if contrast {
+            let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+            content
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .background { if selected { shape.fill(BotSettingsColor.selected) } }
+                .overlay {
+                    if focused || selected {
+                        shape.strokeBorder(focused ? BotSettingsColor.focus : BotSettingsColor.edge,
+                                           lineWidth: focused ? 2 : 1)
+                            .allowsHitTesting(false)
+                    }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    func botSettingsControl(selected: Bool = false) -> some View {
+        modifier(BotSettingsControl(selected: selected))
+    }
+}
+
 private struct GroupedRowStyle: ViewModifier {
+    @Environment(\.botSettingsContrast) private var botContrast
     var highlighted: Bool
 
     func body(content: Content) -> some View {
@@ -331,10 +434,18 @@ private struct GroupedRowStyle: ViewModifier {
             // The native list also masks its first and last rows to the section shape.
             // Keep the custom outline inside that mask on every side.
             .listRowBackground(
-                FeaturePanel(cornerRadius: 14, fill: highlighted ? Palette.control : Palette.grouped)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
-                    .accessibilityHidden(true)
+                Group {
+                    if botContrast {
+                        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        FeaturePanel(cornerRadius: 14, fill: highlighted ? BotSettingsColor.selected : BotSettingsColor.surface)
+                            .overlay { shape.strokeBorder(BotSettingsColor.edge, lineWidth: 1) }
+                    } else {
+                        FeaturePanel(cornerRadius: 14, fill: highlighted ? Palette.control : Palette.grouped)
+                    }
+                }
+                .padding(.horizontal, 6)
+                .padding(.vertical, 4)
+                .accessibilityHidden(true)
             )
             .listRowSeparator(.hidden)
     }

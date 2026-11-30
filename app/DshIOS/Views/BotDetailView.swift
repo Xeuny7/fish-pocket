@@ -67,6 +67,9 @@ struct BotDetailView: View {
         }
         .settingsStyle()
         .environment(\.botSettingsAccent, accent)
+        .environment(\.botSettingsContrast, true)
+        .tint(BotSettingsColor.focus)
+        .toggleStyle(BotSettingsSwitch())
     }
 
     /// The Bot's face, what it is for, and what it is up to. A tap on the face changes it.
@@ -76,21 +79,22 @@ struct BotDetailView: View {
             Button { appearanceOpen = true } label: {
                 BotAvatar(bot: bot, size: 88, live: true, previewColor: BotInk.color(colorPreview))
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(Palette.ink)
+                        Image(systemName: "pencil").font(.system(size: 12, weight: .bold)).foregroundStyle(BotSettingsColor.ink)
                             .frame(width: 28, height: 28).background(Palette.grouped, in: Circle())
-                            .overlay(Circle().strokeBorder(Palette.stroke, lineWidth: 1))
+                            .overlay(Circle().strokeBorder(BotSettingsColor.edge, lineWidth: 1))
                     }
+                    .botSettingsControl()
             }
             .buttonStyle(.plain)
             .accessibilityLabel("更换头像")
-            if !bot.role.isEmpty { Text(bot.role).font(.subheadline).foregroundStyle(Palette.secondary) }
+            if !bot.role.isEmpty { Text(bot.role).font(.subheadline).foregroundStyle(BotSettingsColor.detail) }
             if let doing = team.doingText(bot.id) {
                 HStack(spacing: 5) {
                     if team.isWorking(bot.id) { StatusDot(state: .running, size: 6) }
-                    Text(doing).font(.footnote).foregroundStyle(team.isWorking(bot.id) ? Palette.running : Palette.waiting).lineLimit(2)
+                    Text(doing).font(.footnote).foregroundStyle(BotSettingsColor.detail).lineLimit(2)
                 }
             } else if team.isMain(bot) {
-                Text("主 Bot，负责接活和分派").font(.footnote).foregroundStyle(.secondary)
+                Text("主 Bot，负责接活和分派").font(.footnote).foregroundStyle(BotSettingsColor.detail)
             }
         }
         .frame(maxWidth: .infinity)
@@ -100,17 +104,18 @@ struct BotDetailView: View {
     private func row(_ title: LocalizedStringKey, _ icon: String, _ value: String = "") -> some View {
         Label {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).foregroundStyle(Palette.ink)
-                if !value.isEmpty { Text(value).font(.footnote).foregroundStyle(Palette.secondary) }
+                Text(title).foregroundStyle(BotSettingsColor.ink)
+                if !value.isEmpty { Text(value).font(.footnote).foregroundStyle(BotSettingsColor.detail) }
             }
             .fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: icon)
-                .foregroundStyle(Palette.ink)
+                .foregroundStyle(BotSettingsColor.ink)
                 .frame(minWidth: 24)
                 .accessibilityHidden(true)
         }
-        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .botSettingsControl()
     }
 
     @ViewBuilder
@@ -153,7 +158,7 @@ struct BotDetailView: View {
                 row("工作文件夹", "folder", bot.workDir.map { ($0 as NSString).lastPathComponent } ?? String(localized: "团队工作区"))
             }
         } header: {
-            Text("工作方式")
+            Text("工作方式").foregroundStyle(BotSettingsColor.detail)
         }
         .groupedRow()
         Section {
@@ -177,7 +182,7 @@ struct BotDetailView: View {
                             BotAvatar(bot: other, size: 28)
                             Text(other.name).foregroundStyle(.primary)
                             Spacer()
-                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(BotSettingsColor.edge)
                         }
                     }
                 }
@@ -228,7 +233,7 @@ struct BotDetailView: View {
         .groupedRow()
         Section {
             Button { dismiss(); app.webRequest = UUID() } label: {
-                Text("在网页版中打开").font(.footnote).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+                Text("在网页版中打开").font(.footnote).foregroundStyle(BotSettingsColor.detail).frame(maxWidth: .infinity)
             }
             Link(destination: BotModel.websiteURL) {
                 HStack(spacing: 4) {
@@ -236,7 +241,7 @@ struct BotDetailView: View {
                     Image(systemName: "arrow.up.right").font(.caption2.weight(.semibold))
                 }
                 .font(.footnote)
-                .foregroundStyle(Palette.secondary)
+                .foregroundStyle(BotSettingsColor.detail)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
                 .background(Palette.control, in: Capsule())
@@ -262,9 +267,9 @@ struct BotDetailView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(name)
                         if let error = status["error"].string, status["state"].string == "error" {
-                            Text(error).font(.caption).foregroundStyle(.red).lineLimit(2)
+                            Text(error).font(.caption).foregroundStyle(BotSettingsColor.error).lineLimit(2)
                         } else if let detail = item["description"].string, !detail.isEmpty {
-                            Text(detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(detail).font(.caption).foregroundStyle(BotSettingsColor.detail).lineLimit(1)
                         }
                     }
                 }

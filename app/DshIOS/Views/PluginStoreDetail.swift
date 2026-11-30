@@ -80,7 +80,7 @@ struct StoreEntryDetail: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 14) {
-                StoreArt(name: entry.name, icon: entry.icon, size: 60)
+                StoreArt(icon: entry.icon, size: 60)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(entry.name == entry.displayName ? entry.shortName : entry.displayName)
                         .font(.title3.weight(.semibold))
@@ -487,7 +487,7 @@ struct StoreInstallConfirm: View {
         let pinned = PluginPins.note(package: entry.name, version: number)
         return VStack(alignment: .leading, spacing: 18) {
             HStack(spacing: 12) {
-                StoreArt(name: entry.name, icon: entry.icon, size: 48)
+                StoreArt(icon: entry.icon, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("安装「\(entry.displayName)」？").font(.headline).foregroundStyle(Palette.ink)
                     Text(number).font(.footnote.monospaced()).foregroundStyle(Palette.secondary)

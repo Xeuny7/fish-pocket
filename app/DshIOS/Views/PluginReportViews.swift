@@ -43,7 +43,7 @@ struct PluginReportSheet: View {
         List {
             Section {
                 HStack(spacing: 12) {
-                    StoreArt(name: entry.name, icon: entry.icon, size: 40)
+                    StoreArt(icon: entry.icon, size: 40)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(entry.displayName).font(.callout.weight(.medium)).foregroundStyle(Palette.ink).lineLimit(1)
                         Text([entry.name, entry.versionNumber].filter { !$0.isEmpty }.joined(separator: "@"))
