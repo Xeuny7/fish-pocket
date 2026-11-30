@@ -45,7 +45,7 @@ private struct SettingsList: View {
     @Environment(\.openSession) private var openSession
     @State private var pluginCount: Int?
     @State private var engineVersion: String?
-    @State private var savingSettings: Set<String> = []
+    @AppStorage(ThemePreference.key) private var themePreference = ThemePreference.system
     @AppStorage(BackgroundKeeper.enabledKey) private var keepAlive = true
     @State private var confirmingKeepAliveOff = false
     @State private var languageChoice = AppLanguage.chosen ?? "system"
@@ -54,8 +54,6 @@ private struct SettingsList: View {
     @AppStorage(WidgetSnapshotWriter.showTitlesKey) private var widgetTitles = true
     /// Pushed from the 探索 tab rather than the root of the sheet (`SettingsView.pushed`).
     let pushed: Bool
-
-    private var mirror: SettingsMirror { app.settings }
 
     var body: some View {
         List {
@@ -98,7 +96,11 @@ private struct SettingsList: View {
                 }
                 // The system's continued-processing task exists from iOS 26 only.
                 if #available(iOS 26.0, *) {
-                    Toggle(isOn: $continuedProcessing) { SettingsRowLabel("任务续跑", icon: "hourglass") }
+                    if BackgroundKeeper.supportsContinuedProcessing {
+                        Toggle(isOn: $continuedProcessing) { SettingsRowLabel("任务续跑", icon: "hourglass") }
+                    } else {
+                        row("任务续跑", "hourglass", String(localized: "不可用"))
+                    }
                 }
             } header: {
                 Text("后台运行")
@@ -116,31 +118,36 @@ private struct SettingsList: View {
             }
 
             Section {
-                Toggle(isOn: $widgetTitles) { SettingsRowLabel("显示会话标题", icon: "eye") }
+                if WidgetSnapshotWriter.available {
+                    Toggle(isOn: $widgetTitles) { SettingsRowLabel("显示会话标题", icon: "eye") }
+                } else {
+                    row("显示会话标题", "eye", String(localized: "不可用"))
+                }
             } header: {
                 Text("小组件")
             } footer: {
-                Text("关掉后，主屏幕和锁屏小组件只显示数量和状态。设备锁定时，标题总会被打码。")
+                if WidgetSnapshotWriter.available {
+                    Text("关掉后，主屏幕和锁屏小组件只显示数量和状态。设备锁定时，标题总会被打码。")
+                } else {
+                    Text("当前安装包不支持小组件。")
+                }
             }
             .settingsRows()
             .onChange(of: widgetTitles) { WidgetSnapshotWriter.shared.refresh() }
 
             Section {
-                if let theme = mirror.namespace("ui-theme") {
-                    Picker(selection: Binding(get: { theme["value"]["preference"].string ?? "system" }, set: { value in
-                        Task { await write("ui-theme", ["preference"], .string(value)) }
-                    })) {
-                        Text("跟随系统").tag("system")
-                        Text("浅色").tag("light")
-                        Text("深色").tag("dark")
-                    } label: {
-                        SettingsRowLabel("外观", icon: "circle.lefthalf.filled")
-                    }
-                    .pickerValueTint()
-                    .disabled(savingSettings.contains("ui-theme"))
+                Picker(selection: Binding(get: { themePreference }, set: { app.setThemePreference($0) })) {
+                    Text("跟随系统").tag(ThemePreference.system)
+                    Text("浅色").tag("light")
+                    Text("深色").tag("dark")
+                } label: {
+                    SettingsRowLabel("外观", icon: "circle.lefthalf.filled")
                 }
+                .pickerValueTint()
                 if AppIconChoice.available {
                     NavigationLink { AppIconPage() } label: { AppIconRow() }
+                } else {
+                    row("App 图标", "app.badge", String(localized: "不可用"))
                 }
                 // iOS shows the per-app language in its Settings only to readers with several system
                 // languages; this picker writes the same preference, applied at the next launch.
@@ -157,8 +164,6 @@ private struct SettingsList: View {
                 }
             } header: {
                 Text("显示与语言")
-            } footer: {
-                if savingSettings.contains("ui-theme") { settingsSaving }
             }
             .settingsRows()
 
@@ -202,17 +207,9 @@ private struct SettingsList: View {
         SettingsRowLabel(title, icon: icon, value: value)
     }
 
-    private var settingsSaving: some View {
-        HStack(spacing: 8) {
-            ProgressView().controlSize(.small).accessibilityHidden(true)
-            Text("保存中…").font(.footnote).foregroundStyle(Palette.secondary)
-        }
-    }
-
     /// 任务续跑 is on and available (BackgroundKeeper's continued task needs iOS 26).
     private var continuesTurns: Bool {
-        guard #available(iOS 26.0, *) else { return false }
-        return continuedProcessing
+        BackgroundKeeper.supportsContinuedProcessing && continuedProcessing
     }
 
     /// What happens to in-flight turns without silent audio.
@@ -239,23 +236,6 @@ private struct SettingsList: View {
         }
     }
 
-    private func write(_ ns: String, _ path: [String], _ value: JSON) async {
-        guard savingSettings.insert(ns).inserted else { return }
-        defer { savingSettings.remove(ns) }
-        do {
-            let updated = try await mirror.set(ns, path, value)
-            if ns == "ui-theme" {
-                if let preference = updated["value"]["preference"].string {
-                    UserDefaults.standard.set(preference, forKey: ThemePreference.key)
-                } else {
-                    await app.reloadTheme()
-                }
-            }
-        } catch {
-            Haptics.error()
-            app.showToast(describeFailure(error), duration: 5)
-        }
-    }
 }
 
 private extension View {

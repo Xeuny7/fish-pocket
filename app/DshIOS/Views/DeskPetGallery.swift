@@ -6,7 +6,7 @@ struct DeskPetGallery: View {
     @Binding var enabled: Bool
     @Environment(AppModel.self) private var app
     @State private var renameTarget: StoredDeskPet?
-    @State private var deleteTarget: StoredDeskPet?
+    @State private var deleteTarget: DeskPetStyle?
     @State private var name = ""
     @State private var exporting = false
     @State private var document: PetExport?
@@ -15,13 +15,7 @@ struct DeskPetGallery: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: 12)], spacing: 12) {
-            ForEach(DeskPetStyle.builtIn, id: \.id) { option in tile(option) }
-            ForEach(library.pets) { pet in
-                tile(.custom(pet))
-                    .contextMenu { actions(pet) }
-                    .accessibilityAction(named: Text("重命名")) { beginRename(pet) }
-                    .accessibilityAction(named: Text("删除")) { deleteTarget = pet }
-            }
+            ForEach(library.styles, id: \.id) { option in tile(option) }
         }
         .padding(.vertical, 8)
         .alert("重命名", isPresented: presented($renameTarget), presenting: renameTarget) { pet in
@@ -33,15 +27,13 @@ struct DeskPetGallery: View {
             }
             .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
-        .confirmationDialog("删除宠物？", isPresented: presented($deleteTarget), titleVisibility: .visible, presenting: deleteTarget) { pet in
+        .confirmationDialog("删除宠物？", isPresented: presented($deleteTarget), titleVisibility: .visible, presenting: deleteTarget) { option in
             Button("删除", role: .destructive) {
-                do {
-                    try library.remove(pet)
-                    if style == pet.id.uuidString { style = "rabbit" }
-                } catch { report(error) }
+                do { try library.remove(option) }
+                catch { report(error) }
             }
-        } message: { pet in
-            Text(verbatim: pet.name)
+        } message: { option in
+            option.title
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: document?.type ?? .png, defaultFilename: filename) { result in
             if case .failure(let error) = result { report(error) }
@@ -78,38 +70,47 @@ struct DeskPetGallery: View {
                 .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Palette.link : Palette.stroke) }
             }
             .buttonStyle(.plain)
+            .contextMenu { actions(option) }
             .accessibilityAddTraits(selected ? .isSelected : [])
-            if case .custom(let pet) = option {
-                HStack(spacing: 4) {
-                    if let credit = pet.workshop { WorkshopAuthor(credit: credit) }
-                    Spacer(minLength: 0)
-                    Menu { actions(pet) } label: {
-                        Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44)
-                    }
-                    .accessibilityLabel(Text("管理宠物"))
+            .accessibilityAction(named: Text("删除")) { deleteTarget = option }
+            .accessibilityActions {
+                if case .custom(let pet) = option {
+                    Button("重命名") { beginRename(pet) }
                 }
+            }
+            HStack(spacing: 4) {
+                if case .custom(let pet) = option, let credit = pet.workshop {
+                    WorkshopAuthor(credit: credit)
+                }
+                Spacer(minLength: 0)
+                Menu { actions(option) } label: {
+                    Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(Text("管理宠物"))
             }
         }
     }
 
-    @ViewBuilder private func actions(_ pet: StoredDeskPet) -> some View {
-        Button { beginRename(pet) } label: { Label("重命名", systemImage: "pencil") }
-        if pet.workshop == nil {
-            Button {
-                do {
-                    let (data, type) = try library.export(pet)
-                    document = PetExport(data: data, type: type)
-                    filename = pet.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
-                    exporting = true
-                } catch { report(error) }
-            } label: { Label("导出宠物", systemImage: "square.and.arrow.up") }
+    @ViewBuilder private func actions(_ option: DeskPetStyle) -> some View {
+        if case .custom(let pet) = option {
+            Button { beginRename(pet) } label: { Label("重命名", systemImage: "pencil") }
+            if pet.workshop == nil {
+                Button {
+                    do {
+                        let (data, type) = try library.export(pet)
+                        document = PetExport(data: data, type: type)
+                        filename = pet.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
+                        exporting = true
+                    } catch { report(error) }
+                } label: { Label("导出宠物", systemImage: "square.and.arrow.up") }
+            }
         }
-        Button(role: .destructive) { deleteTarget = pet } label: { Label("删除", systemImage: "trash") }
+        Button(role: .destructive) { deleteTarget = option } label: { Label("删除", systemImage: "trash") }
     }
 
     private func beginRename(_ pet: StoredDeskPet) { name = pet.name; renameTarget = pet }
 
-    private func presented(_ target: Binding<StoredDeskPet?>) -> Binding<Bool> {
+    private func presented<Value>(_ target: Binding<Value?>) -> Binding<Bool> {
         Binding(get: { target.wrappedValue != nil }, set: { if !$0 { target.wrappedValue = nil } })
     }
 

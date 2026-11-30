@@ -30,6 +30,7 @@ struct ExploreTabView: View {
                 Section {
                     settingsLink(.models, "模型设置", .models, detail: "账号、模型、语音、生图和访问模式")
                     settingsLink(.deskPet, "桌宠", .deskPet)
+                    settingsLink(.settings, "设置", .settings)
                 } header: {
                     Text("常用设置").foregroundStyle(Palette.secondary)
                 }
@@ -114,7 +115,7 @@ struct ExploreTabView: View {
                 case .watch: WatchSetupPage()
                 case .shortcuts: ShortcutsGuidePage()
                 case .share: ShareAppPage()
-                case .settings: SettingsView(pushed: true)
+                case .settings: SettingsView(pushed: true).settingsStyle()
                 case .deskPet: DeskPetSettingsPage()
                 }
             }

@@ -101,12 +101,16 @@ private struct FeaturePanel: View {
     }
 }
 
-/// The appearance choice lives in the engine (`ui-theme.preference`, shared with the web and
-/// desktop clients). The app keeps the last value it read, because the screens shown while
-/// the engine starts need it before the engine can answer.
+/// The window reads the saved choice even before the engine can answer. A local change takes
+/// effect immediately and is mirrored to `ui-theme.preference` when the engine supports it.
 enum ThemePreference {
     static let key = "dsh.theme.preference"
+    static let pendingKey = "dsh.theme.pendingPreference"
     static let system = "system"
+
+    static func isValid(_ preference: String) -> Bool {
+        [system, "light", "dark"].contains(preference)
+    }
 
     static func style(_ preference: String) -> UIUserInterfaceStyle {
         switch preference {

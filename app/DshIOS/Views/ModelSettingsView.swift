@@ -61,6 +61,12 @@ struct ModelSettingsPage: View {
                     }
                 }
             }
+
+            Section {
+                NavigationLink { SettingsView(pushed: true).settingsStyle() } label: {
+                    row("设置", "gearshape")
+                }
+            }
         }
         .navigationTitle("模型设置")
         .navigationBarTitleDisplayMode(.inline)

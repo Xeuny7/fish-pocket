@@ -147,12 +147,16 @@ struct KuroWorkshopView: View {
                 let data = try await KuroWorkshop.asset(entry, kind: kind)
                 let theme = try WorkshopKeyboard(credit: entry.credit, data: data)
                 try library.selectKeyboard(theme)
-                if !PetDefaults.kuroCatSelected { style = "kuroCat" }
+                if !PetDefaults.kuroCatSelected {
+                    guard let cat = library.styles.first(where: { $0.usesKuroCat }) else { return }
+                    style = cat.id
+                }
+                enabled = true
             }
-            enabled = true
         } catch {
             app.showToast(error.localizedDescription, tone: .warning)
         }
+                enabled = true
     }
 }
 

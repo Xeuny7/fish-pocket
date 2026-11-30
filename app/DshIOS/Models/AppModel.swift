@@ -200,6 +200,8 @@ final class AppModel {
     @ObservationIgnored private var eventsTask: Task<Void, Never>?
     @ObservationIgnored private var controlTask: Task<Void, Never>?
     @ObservationIgnored private var scheduleTask: Task<Void, Never>?
+    @ObservationIgnored private var themeSync: Task<Void, Never>?
+    @ObservationIgnored private var themeRevision = 0
     @ObservationIgnored private var eventsClientId: String?
     /// `api-session/status` from `$events`: the live running flag, which wins over
     /// `session/list` (that one can read idle while a tool call runs).
@@ -387,10 +389,52 @@ final class AppModel {
     func workspace(of sessionId: String) -> Workspace? { workspaces.first { $0.sessionIds.contains(sessionId) } }
     func isArchived(_ id: String) -> Bool { archived.contains(id) }
 
-    func reloadTheme() async {
-        guard let value = try? await client.call("settings/describe") else { return }
-        let theme = value["namespaces"].array.first { $0["ns"].string == "ui-theme" }
-        UserDefaults.standard.set(theme?["value"]["preference"].string ?? "system", forKey: ThemePreference.key)
+    func setThemePreference(_ preference: String) {
+        guard ThemePreference.isValid(preference) else { return }
+        themeRevision += 1
+        let defaults = UserDefaults.standard
+        defaults.set(preference, forKey: ThemePreference.pendingKey)
+        defaults.set(preference, forKey: ThemePreference.key)
+        syncThemePreference()
+    }
+
+    private func reloadTheme() async {
+        if UserDefaults.standard.string(forKey: ThemePreference.pendingKey) != nil {
+            syncThemePreference()
+            return
+        }
+        let revision = themeRevision
+        guard let value = try? await client.call("settings/describe"),
+              themeRevision == revision,
+              UserDefaults.standard.string(forKey: ThemePreference.pendingKey) == nil,
+              let theme = value["namespaces"].array.first(where: { $0["ns"].string == "ui-theme" }) else { return }
+        let preference = theme["value"]["preference"].string ?? ThemePreference.system
+        if ThemePreference.isValid(preference) {
+            UserDefaults.standard.set(preference, forKey: ThemePreference.key)
+        }
+    }
+
+    private func syncThemePreference() {
+        guard themeSync == nil else { return }
+        themeSync = Task { [weak self] in
+            guard let self else { return }
+            defer { self.themeSync = nil }
+            let defaults = UserDefaults.standard
+            let mirror = self.settings
+            await mirror.reload()
+            guard mirror.writable, mirror.serves("ui-theme") else { return }
+            while let preference = defaults.string(forKey: ThemePreference.pendingKey) {
+                do {
+                    try await mirror.set("ui-theme", ["preference"], .string(preference))
+                } catch {
+                    if defaults.string(forKey: ThemePreference.pendingKey) != preference { continue }
+                    return
+                }
+                if defaults.string(forKey: ThemePreference.pendingKey) == preference {
+                    defaults.removeObject(forKey: ThemePreference.pendingKey)
+                }
+            }
+        }
     }
 
     func refreshSessions() async {
@@ -634,6 +678,9 @@ final class AppModel {
             connected = true
             generation += 1
             if reconnect { await refreshSessions() }
+            if UserDefaults.standard.string(forKey: ThemePreference.pendingKey) != nil {
+                syncThemePreference()
+            }
             await cordis.refresh(app: self)
         case "waterfall":
             guard let eventId = frame["eventId"].string else { return }

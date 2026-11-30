@@ -54453,6 +54453,15 @@
         }
       }
     },
+    "当前安装包不支持小组件。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Widgets are unavailable in this build." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Los widgets no están disponibles en esta versión." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "このビルドではウィジェットを利用できません。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "이 빌드에서는 위젯을 사용할 수 없습니다." } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "目前的安裝版本不支援小工具。" } }
+      }
+    },
     "当前无可用余额" : {
       "localizations" : {
         "en" : {
@@ -119605,6 +119614,15 @@
             "value" : "還沒有 API Key？"
           }
         }
+      }
+    },
+    "还没有桌宠，可从工坊下载或导入。" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No desk pets yet. Download one from the Workshop or import one." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Aún no hay mascotas de escritorio. Descarga una del Taller o importa una." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "デスクペットがいません。ワークショップからダウンロードするか、インポートしてください。" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 데스크톱 펫이 없어요. 워크숍에서 다운로드하거나 가져오세요." } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "還沒有桌寵，可從工坊下載或匯入。" } }
       }
     },
     "还没有举报" : {
