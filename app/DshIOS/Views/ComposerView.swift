@@ -896,7 +896,7 @@ private struct DraftEditor: View {
                     .scrollContentBackground(.hidden)
             }
                 #if DEBUG
-                .modifier(DeskPetPrototype(draft: composer.text))
+                .modifier(DeskPetPrototype(focus: $focused))
                 #endif
                 .background(Palette.background)
                 .navigationTitle("编辑消息")

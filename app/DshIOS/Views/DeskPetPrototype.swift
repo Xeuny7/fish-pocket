@@ -1,9 +1,10 @@
 #if DEBUG
 import SwiftUI
+import UIKit
 
 /// Opt-in preview for keyboard tracking and standby in the expanded draft editor.
 struct DeskPetPrototype: ViewModifier {
-    let draft: String
+    let focus: FocusState<Bool>.Binding
 
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -11,6 +12,7 @@ struct DeskPetPrototype: ViewModifier {
     @State private var activityRevision = 0
     @State private var key: KeyPosition?
     @State private var sleeping = false
+    @State private var observedInput: UITextView?
 
     private struct IdleInput: Equatable {
         let revision: Int
@@ -43,9 +45,27 @@ struct DeskPetPrototype: ViewModifier {
         .onChange(of: touching) { _, _ in interact() }
         .onChange(of: scenePhase) { _, _ in interact() }
         .onChange(of: reduceMotion) { _, _ in interact() }
-        .onChange(of: draft) { previous, next in
-            interact(key: KeyPosition.inserted(in: next, after: previous))
+        .onChange(of: focus.wrappedValue, initial: true) { _, hasFocus in
+            observedInput = nil
+            guard hasFocus else { return }
+            // SwiftUI makes the text view first responder after its focus binding changes.
+            DispatchQueue.main.async {
+                guard focus.wrappedValue else { return }
+                observedInput = UIResponder.focusedTextView
+            }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSTextStorage.didProcessEditingNotification)) { note in
+            guard let input = observedInput, input.isFirstResponder,
+                  let storage = note.object as? NSTextStorage, storage === input.textStorage,
+                  storage.editedMask.contains(.editedCharacters) else { return }
+            let key = KeyPosition.edited(in: storage.mutableString, range: storage.editedRange)
+            // Read the range now and update the view once TextKit has finished the edit.
+            DispatchQueue.main.async { [weak input] in
+                guard let input, input === observedInput, input.isFirstResponder else { return }
+                interact(key: key)
+            }
+        }
+        .onDisappear { observedInput = nil }
         .task(id: idle) {
             guard idle.canIdle else { return }
             do {
@@ -94,25 +114,27 @@ struct DeskPetPrototype: ViewModifier {
     }
 }
 
-/// UIKit does not expose system keyboard touch coordinates. Use only inferable single ASCII inserts.
+/// UIKit does not expose system-keyboard touches. Infer a letter from the changed UTF-16 range.
 private struct KeyPosition {
     let x: Double
     let y: Double
 
-    private static let rows = [Array("qwertyuiop".utf16), Array("asdfghjkl".utf16), Array("zxcvbnm".utf16)]
+    // Each offset is the width of the non-letter keys leading that row on the reference keyboard.
+    private static let rows = [
+        (letters: Array("qwertyuiop".utf16), leadingWidth: 1.5),
+        (letters: Array("asdfghjkl".utf16), leadingWidth: 1.75),
+        (letters: Array("zxcvbnm".utf16), leadingWidth: 2.25),
+    ]
 
-    static func inserted(in next: String, after previous: String) -> Self? {
-        guard next.utf16.count == previous.utf16.count + 1 else { return nil }
-        let prefix = zip(previous.utf16, next.utf16).prefix(while: { $0.0 == $0.1 }).count
-        let suffix = next.utf16.dropFirst(prefix)
-        guard let unit = suffix.first,
-              suffix.dropFirst().elementsEqual(previous.utf16.dropFirst(prefix)) else { return nil }
+    static func edited(in text: NSString, range: NSRange) -> Self? {
+        guard range.length == 1, range.location >= 0, range.location < text.length else { return nil }
+        let unit = text.character(at: range.location)
         let lower = (65...90).contains(unit) ? unit + 32 : unit
-        for (row, letters) in rows.enumerated() {
-            guard let column = letters.firstIndex(of: lower) else { continue }
-            let stagger = [0.0, 0.25, 0.75][row]
-            let x = (Double(column) + stagger - 4.5) / 4.5
-            return Self(x: x, y: 0.30 + Double(row) * 0.18)
+        for (index, row) in rows.enumerated() {
+            guard let column = row.letters.firstIndex(of: lower) else { continue }
+            // Facing the user mirrors the keyboard. J sits near the center of this projection.
+            let x = (8.5 - (row.leadingWidth + Double(column) + 0.5)) / 8.5
+            return Self(x: x, y: 0.30 + Double(index) * 0.18)
         }
         return nil
     }
