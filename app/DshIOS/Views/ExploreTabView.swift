@@ -30,8 +30,8 @@ struct ExploreTabView: View {
                 .groupedRow()
                 Section {
                     settingsLink(.models, "模型设置", .models, detail: "账号、模型、语音、生图和访问模式")
-                    settingsLink(.settings, "设置", .settings)
-                    settingsLink(.deskPet, "桌宠", .deskPet)
+                    settingsLink(.deskPet, "桌宠", .deskPet,
+                                 detail: "更换外观、添加宠物、调整大小", detailLineLimit: 1)
                 } header: {
                     Text("常用设置").foregroundStyle(Palette.secondary)
                 }
@@ -175,10 +175,12 @@ struct ExploreTabView: View {
     }
 
     private func settingsLink(_ route: Route, _ title: LocalizedStringKey, _ icon: ExploreGlyph.Kind,
-                              status: String? = nil, detail: LocalizedStringKey? = nil) -> some View {
+                              status: String? = nil, detail: LocalizedStringKey? = nil,
+                              detailLineLimit: Int? = nil) -> some View {
         let selected = path.first == route
         return NavigationLink(value: route) {
-            entryLabel(Text(title), detail: detail.map { Text($0) }, status: status, warns: false) {
+            entryLabel(Text(title), detail: detail.map { Text($0) }, status: status, warns: false,
+                       detailLineLimit: detailLineLimit) {
                 ExploreGlyph(kind: icon)
             } trailing: {
                 if selected {
@@ -208,13 +210,16 @@ struct ExploreTabView: View {
         }
     }
 
-    private func entryLabel(_ title: Text, detail: Text?, status: String?, warns: Bool,
+    private func entryLabel(_ title: Text, detail: Text?, status: String?, warns: Bool, detailLineLimit: Int? = nil,
                             @ViewBuilder icon: () -> some View, @ViewBuilder trailing: () -> some View) -> some View {
         HStack(spacing: 14) {
             icon()
             VStack(alignment: .leading, spacing: 4) {
                 title.font(.body).foregroundStyle(Palette.ink)
-                if let detail { detail.font(.footnote).foregroundStyle(Palette.secondary) }
+                if let detail {
+                    detail.font(.footnote).foregroundStyle(Palette.secondary)
+                        .lineLimit(detailLineLimit)
+                }
                 if let status {
                     Text(status).font(.footnote).foregroundStyle(warns ? Palette.waiting : Palette.secondary)
                 }

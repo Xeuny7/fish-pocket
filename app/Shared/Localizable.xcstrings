@@ -18871,40 +18871,6 @@
         }
       }
     },
-    "任务提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Task Reminders"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisos de tareas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タスクの通知"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "작업 알림"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "任務提醒"
-          }
-        }
-      }
-    },
     "任务板" : {
       "localizations" : {
         "en" : {
@@ -74742,6 +74708,40 @@
         }
       }
     },
+    "更换外观、添加宠物、调整大小" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Change the look, add pets, resize"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aspecto, mascotas y tamaño"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "外観の変更、ペットの追加、サイズ調整"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "외형 변경, 펫 추가, 크기 조절"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更換外觀、新增寵物、調整大小"
+          }
+        }
+      }
+    },
     "更改涉及 DSH 自身已加载的模块。" : {
       "localizations" : {
         "en" : {
@@ -81264,40 +81264,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "桌寵"
-          }
-        }
-      }
-    },
-    "桌宠任务提醒" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Desk Pet Task Reminders"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Avisos de tareas de la mascota"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デスクペットのタスク通知"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "데스크톱 펫 작업 알림"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "桌寵任務提醒"
           }
         }
       }

@@ -198,7 +198,7 @@
     const target = state.tailTip || { x: 275, y: 196 };
     const flickScale = (1.0 - reach) * (1.0 - lieS);
     const fx = (state.tailFlickX || 0) * flickScale;
-    const fy = (state.tailFlickY || 0) * flickScale;
+    const fy = ((state.tailFlickY || 0) - (state.hopTail || 0) * 16) * flickScale;
     const curl = (state.tailCurl || 0) * flickScale;
 
     let baseC1 = {
@@ -1674,19 +1674,6 @@
       return;
     }
 
-    if (state.sleepiness > 0.62 && sStartle < 0.15) {
-      // Peaceful closed curved sleeping eyelids (always clearly visible on both dark & light fur!)
-      ctx.strokeStyle = closedLidCss;
-      ctx.lineWidth = 2.5;
-      ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-10.5, 0.4);
-      ctx.quadraticCurveTo(0, 5.2, 10.5, 0.4);
-      ctx.stroke();
-      ctx.restore();
-      return;
-    }
-
     if (state.petBody > 0.35) {
       ctx.fillStyle = eyeColorCss;
       ctx.beginPath();
@@ -1715,6 +1702,19 @@
     const ry = isSiameseEye ? 9.8 + hunt * 2.0 : 10.8 + hunt * 1.8;
 
     const closure = clamp(Math.max(state.blinkProgress, state.sleepiness * 0.92, sStartle * 0.44), 0, 1);
+    const lidAlpha = smoothstep(0.72, 1, closure) * (1 - sStartle);
+    if (lidAlpha > 0) {
+      ctx.save();
+      ctx.globalAlpha *= lidAlpha;
+      ctx.strokeStyle = closedLidCss;
+      ctx.lineWidth = 2.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-10.5, 0.4);
+      ctx.quadraticCurveTo(0, 5.2, 10.5, 0.4);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (closure >= 0.99) {
       ctx.restore();
       return;
@@ -2161,18 +2161,19 @@
     ctx.restore();
   }
 
-  function drawIdleFrontLeg(ctx, top, bottom, isLeft, skin, outlineOnly = false) {
+  function drawIdleFrontLeg(ctx, top, bottom, isLeft, skin, outlineOnly = false, tuck = 0) {
     if (isDazedSkin(skin)) {
       const sign = isLeft ? -1 : 1;
       const shoulder = { x: top.x + sign * 2.0, y: top.y + 9.0 };
-      const elbow = { x: top.x + sign * 9.0, y: top.y + 20.0 };
-      const paw = { x: top.x + sign * 8.0, y: top.y + 34.0 };
+      const elbow = { x: top.x + sign * (9.0 + tuck * 3), y: top.y + 20.0 - tuck * 4 };
+      const paw = { x: top.x + sign * (8.0 - tuck * 4), y: top.y + 34.0 - tuck * 9 };
       drawLimb(ctx, shoulder, elbow, paw, 19.0, 14.0, !isLeft, 0.78, skin, true, outlineOnly);
       return;
     }
     if (outlineOnly) return;
     const pal = skin.palette;
     const sign = isLeft ? -1 : 1;
+    bottom = { x: bottom.x - sign * tuck * 4, y: bottom.y - tuck * 9 };
     ctx.save();
 
     const traceLeg = () => {
@@ -2291,7 +2292,7 @@
     const sy = state.bodySquash * (1.0 - lieS * RIG.lieSquash);
     const sx = (1 + (1 - state.bodySquash) * RIG.squashWiden) * (1.0 + lieS * RIG.lieWiden);
     const c = Math.cos(state.bodyTilt), s = Math.sin(state.bodyTilt);
-    const headBottom = 126 + bd.headLift + lieS * 60.0 + (state.headOffsetY || 0) + (state.headPitch || 0) * 4.8 + breath * 1.1;
+    const headBottom = 126 + bd.headLift + lieS * 60.0 + (state.headOffsetY || 0) + (state.headPitch || 0) * 4.8 + breath * 1.1 + (state.hopHead || 0);
     const faceBottom = headBottom + faceClearance;
     const shoulder = (x) => ({
       x: seatX + x * sx * c + shoulderDepth * sy * s,
@@ -2311,14 +2312,16 @@
 
     const elbowFlare = (armLen - 1.0) * 18.0;
     if (lDist < 6.0 && !state.leftPawActive) {
-      if (lieS < 0.78) drawIdleFrontLeg(ctx, lIdleTop, { x: seatX - idleBotX, y: idleBotY }, true, skin, outlineOnly);
+      const tuck = state.hopLeftPaw || 0;
+      if (lieS < 0.78) drawIdleFrontLeg(ctx, lIdleTop, { x: seatX - idleBotX, y: idleBotY }, true, skin, outlineOnly, tuck);
     } else {
       const mid = { x: (ls.x + lPos.x) * 0.5 - 6 - elbowFlare, y: (ls.y + lPos.y) * 0.5 - 6 + elbowFlare * 0.4 };
       drawLimb(ctx, ls, mid, lPos, bd.limbStartW, bd.limbEndW, false, 0.78, skin, true, outlineOnly);
     }
 
     if (rDist < 6.0 && !state.rightPawActive) {
-      if (lieS < 0.78) drawIdleFrontLeg(ctx, rIdleTop, { x: seatX + idleBotX, y: idleBotY }, false, skin, outlineOnly);
+      const tuck = state.hopRightPaw || 0;
+      if (lieS < 0.78) drawIdleFrontLeg(ctx, rIdleTop, { x: seatX + idleBotX, y: idleBotY }, false, skin, outlineOnly, tuck);
     } else {
       const mid = { x: (rs.x + rPos.x) * 0.5 + 4 + elbowFlare, y: (rs.y + rPos.y) * 0.5 - 6 + elbowFlare * 0.4 };
       drawLimb(ctx, rs, mid, rPos, bd.limbStartW, bd.limbEndW, true, 0.78, skin, true, outlineOnly);
@@ -4187,6 +4190,9 @@
     const catLW = 10.8;
     const kbLW = 12.6;
     const morph = clamp(loafMorph || 0, 0, 1);
+    const lift = (state.celebrationLift || 0) / 0.405;
+    const squash = 1 - (state.bodySquash || 1);
+    const hopHead = (state.hopHead || 0) / 0.405;
 
     // Direct independent signed arm poses: -1 = slam on keycap, 0 = ready, +1 = flung high
     const leftPose = clamp(state.douniLeftRaise || 0, -1.08, 1.08);
@@ -4203,12 +4209,13 @@
     const breath = Math.sin(state.time * 2.1) * 1.6;
     const dizzyWobble = Math.sin(state.time * 9.5) * 0.14 * dizzy;
     const angerShakeX = anger > 0.08 ? Math.sin(state.time * 42.0) * 3.2 * anger : 0;
-    const headTiltRad = -rightPose * 0.010 + leftPose * 0.012 + state.headTilt * 0.08 + impT * 0.014 + dizzyWobble;
+    const sceneHeadTilt = state.headTilt * 0.55;
+    const headTiltRad = -rightPose * 0.010 + leftPose * 0.012 + sceneHeadTilt + impT * 0.014 + dizzyWobble;
     const headBobY = Math.abs(leftPose - rightPose) * 2.5 + breath * 1.4 + impY * 5.2 +
-      hunt * 16.0 + anger * 5.0 + Math.abs(Math.sin(state.time * 4.8)) * 9.0 * dizzy;
-    const headSquashY = 1.0 - Math.max(0, impY) * 0.028 - hunt * 0.062 - anger * 0.022;
-    const headSquashX = 1.0 + Math.max(0, impY) * 0.014 + hunt * 0.045 + anger * 0.018;
-    const earLagX = clamp((state.earTwitch || 0) * 2.8, -9, 9);
+      hunt * 16.0 + anger * 5.0 + Math.abs(Math.sin(state.time * 4.8)) * 9.0 * dizzy - lift + 70 * squash + hopHead;
+    const headSquashY = 1.0 - Math.max(0, impY) * 0.028 - hunt * 0.062 - anger * 0.022 - 0.48 * squash;
+    const headSquashX = 1.0 + Math.max(0, impY) * 0.014 + hunt * 0.045 + anger * 0.018 + 0.26 * squash;
+    const earLagX = clamp((state.earTwitch || 0) * 2.8 - (state.hopTail || 0) * 5, -9, 9);
     const earFlare = hunt * 9.0 - anger * 10.0;
 
     const useDefaultRetroGrey = !kbThemeName || kbThemeName === 'classicMilk';
@@ -4301,7 +4308,7 @@
       ctx.moveTo(416, 316);
       ctx.lineTo(718, 326);
       ctx.bezierCurveTo(742, 358, 758, 402, 762, 444);
-      ctx.lineTo(416, 422);
+      ctx.bezierCurveTo(681, 459, 513, 452, 416, 422);
       ctx.closePath();
       ctx.fillStyle = rgbaToCss(cream);
       ctx.fill();
@@ -4336,6 +4343,17 @@
       const dzPhase = state.dizzyPhase || (state.time * 7.5);
       drawV2BobaEye(ctx, { x: 518, y: 262 }, 47.5, true, gazeX, gazeY, blink, hunt, dizzy, dzPhase, anger, cream, ink, catLW);
       drawV2BobaEye(ctx, { x: 652, y: 274 }, 46.5, false, gazeX, gazeY, blink, hunt, dizzy, dzPhase, anger, cream, ink, catLW);
+
+      const yawn = clamp(state.yawnAmount || 0, 0, 1);
+      if (yawn > 0.03) {
+        ctx.beginPath();
+        ctx.ellipse(586, 323, 15 * yawn, 21 * yawn, 0.09, 0, Math.PI * 2);
+        ctx.fillStyle = '#63353d';
+        ctx.fill();
+        ctx.strokeStyle = rgbaToCss(blendRgba(ink, DOUNI_TAUPE, 0.3));
+        ctx.lineWidth = 3.5 * yawn;
+        ctx.stroke();
+      }
 
       // 2e. Comic emotion accents: pulsing red anger vein (💢), alert hunter ticks, orbiting dizzy stars
       if (anger > 0.14) {
@@ -4379,6 +4397,9 @@
     // 4-5. Chubby milk-tea arms (+ held comic stylus in tablet mode!)
     if (catAlpha > 0.01) {
       ctx.save();
+      ctx.translate(0, 444 - lift);
+      ctx.scale(1 + 0.26 * squash, 1 - 0.48 * squash);
+      ctx.translate(0, -444);
       if (morph > 0.005) {
         ctx.globalAlpha *= catAlpha;
         ctx.translate(582 + catMorphX, 340 + catMorphY);
@@ -4388,8 +4409,8 @@
 
       const huntTremble = (hunt > 0.18 && Math.abs(leftPose) < 0.25 && Math.abs(rightPose) < 0.25)
         ? Math.sin(state.time * 32.0) * 0.08 * hunt : 0;
-      const effectiveLeftPose = leftPose * (1.0 - morph * 0.85) + huntTremble;
-      const effectiveRightPose = rightPose * (1.0 - morph * 0.85) - huntTremble;
+      const effectiveLeftPose = leftPose * (1.0 - morph * 0.85) + huntTremble + 0.25 * (1 - mouseBlend) * (state.hopLeftPaw || 0);
+      const effectiveRightPose = rightPose * (1.0 - morph * 0.85) - huntTremble + 0.28 * (state.hopRightPaw || 0);
       const effectiveMouseBlend = mouseBlend * (1.0 - morph);
 
       const lTarget = state.douniLeftKeyTarget
@@ -5442,7 +5463,6 @@
       if ((state.douniMouseBlend || 0) > 0.05) {
         state.douniMouseBlendVel = Math.min(state.douniMouseBlendVel || 0, -14.0);
       }
-      state.douniLoafBlend = 0;
       const angerBoost = 1.0 + clamp(state.angerIntensity || 0, 0, 1) * 0.35;
       if (useLeft) {
         const chordOther = (nowT - (state.douniLastRightKeyTime ?? -10)) < 0.035;
@@ -5751,7 +5771,7 @@
     }
   }
 
-  function stepPhysicsExtras(state, skin, pose, dt) {
+  function stepPhysicsExtras(state, skin, pose, dt, automaticYawn = true) {
     const isDouni = skin && skin.renderStyle === 'douni';
     const isDouniTyping = skin && (skin.typingStyle === 'douni' || isDouni);
     const nowT = state.time || 0;
@@ -5917,7 +5937,7 @@
     if (pose === 'yawn') {
       state.yawnAmount = lerpNum(state.yawnAmount || 0, 0.92, Math.min(1, dt * 8));
     } else {
-      if (!wantDrag && state.dizzyIntensity < 0.15 && sleepVal > 0.28 && sleepVal < 0.65 && !state._yawnedThisNap) {
+      if (automaticYawn && !wantDrag && state.dizzyIntensity < 0.15 && sleepVal > 0.28 && sleepVal < 0.65 && !state._yawnedThisNap) {
         state._yawnTimer = 2.0;
         state._yawnedThisNap = true;
       }
@@ -6773,7 +6793,7 @@
     const bd = getBuild(skin);
     const headCenter = {
       x: seatX + state.bodyTilt * 36 + state.headYaw * RIG.headShiftPerYaw - lieS * 4.0,
-      y: 126 + bd.headLift + state.headOffsetY + state.headPitch * 4.8 + breath * 1.1 + lieS * 60.0
+      y: 126 + bd.headLift + state.headOffsetY + state.headPitch * 4.8 + breath * 1.1 + lieS * 60.0 + (state.hopHead || 0)
     };
     const hasDecos = skin.decorations && skin.decorations.length > 0;
     const holdingStylus = !!(state.isTabletActive && state.leftPawActive && dizzy <= 0.35 && lie <= 0.45);
@@ -6793,6 +6813,7 @@
     const tailInFront = (state.tailTyping || 0) > 0.05 || lieS >= 0.45;
 
     ctx.save();
+    ctx.translate(0, -(state.celebrationLift || 0));
     if (Math.abs(fallAngle) > 0.001 || Math.abs(fallShiftX) > 0.1 || Math.abs(fallShiftY) > 0.1) {
       ctx.translate(seatX + fallShiftX, seatY + fallShiftY);
       ctx.rotate(fallAngle);
@@ -7520,6 +7541,11 @@
       bodyShiftX: 0,
       bodyTilt: 0,
       bodySquash: 1,
+      celebrationLift: 0,
+      hopLeftPaw: 0,
+      hopRightPaw: 0,
+      hopTail: 0,
+      hopHead: 0,
       headTilt: 0,
       headYaw: 0,
       headPitch: 0,

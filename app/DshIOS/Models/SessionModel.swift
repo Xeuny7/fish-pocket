@@ -18,12 +18,10 @@ final class SessionModel {
     private(set) var running = false
     private(set) var deskPetCompletion: Int?
     private(set) var deskPetLiveAfter = -1
-    private var seenDeskPetCompletion = -1
-
-    func hasDeskPetCompletion(_ seq: Int) -> Bool { seq > seenDeskPetCompletion }
+    @ObservationIgnored private var seenDeskPetCompletion = -1
 
     func consumeDeskPetCompletion(_ seq: Int) -> Bool {
-        guard hasDeskPetCompletion(seq) else { return false }
+        guard seq > seenDeskPetCompletion else { return false }
         seenDeskPetCompletion = seq
         return true
     }
@@ -214,9 +212,6 @@ final class SessionModel {
             }
             // Only a live turn end prompts for credentials or support; history replays never do.
             if event["type"].string == "turn/end" {
-                if subagentAddress == nil {
-                    app.deskPetTasks.record(event, session: sessionId, in: app, moreWork: deskPetWorking)
-                }
                 if let failure = TurnFailure(reason: event["data"]["reason"]) {
                     // Out of balance is the conversation's card to say (QuotaNotice), never a popup:
                     // only re-read the balances it offers to top up.
@@ -386,19 +381,6 @@ final class SessionModel {
     func rowId(_ item: TimelineItem) -> String {
         if case .user(_, _, _, let requestId?) = item, composer.bubbleIds.contains(requestId) { return Self.bubbleRow(requestId) }
         return item.id
-    }
-
-    func deskPetResultRow(_ result: DeskPetTaskResult) -> String? {
-        if result.failed {
-            for id in ["n\(result.sequence)", "m\(result.sequence)", "k\(result.sequence)", "b\(result.sequence)"] {
-                if items.contains(where: { $0.id == id }) { return id }
-            }
-        }
-        guard timeline.turnEndSeq[result.turn] == result.sequence else { return nil }
-        return items.last(where: {
-            if case .assistant(let turn, _, _, let end) = $0 { return turn == result.turn && end != nil }
-            return false
-        }).map(rowId)
     }
 
     static func bubbleRow(_ requestId: String) -> String { "e\(requestId)" }

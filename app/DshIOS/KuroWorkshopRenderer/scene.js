@@ -6,7 +6,51 @@
   const keys = new Map(renderer.KEYCAPS.map(cap => [cap.legend === 'space' ? 'SPACE' : cap.legend, cap]));
   let skin, state, theme, lastTime = 0, motionStart = 0, activity = 'resting';
   let running = false, frame = 0, queue = [], nextKey = 0, loadRevision = 0;
-  let drag = null;
+  let drag = null, hopStart = null, hopEnd = 0;
+  let leftTapUntil = 0, rightTapUntil = 0;
+  const hopTakeoff = 0.16, hopLanding = 0.58, hopDuration = 0.83;
+
+  function ease(value) {
+    const t = Math.max(0, Math.min(1, value));
+    return t * t * (3 - 2 * t);
+  }
+
+  function pulse(time, start, peak, end) {
+    return ease((time - start) / (peak - start)) * (1 - ease((time - peak) / (end - peak)));
+  }
+
+  function updateHop(now, dt) {
+    const elapsed = hopStart === null ? Infinity : (now - hopStart) / 1000;
+    const second = elapsed >= hopDuration;
+    const time = elapsed - (second ? hopDuration : 0);
+    const jumping = !drag && elapsed < hopEnd;
+    const flight = (time - hopTakeoff) / (hopLanding - hopTakeoff);
+    state.celebrationLift = jumping && flight > 0 && flight < 1
+      ? (second ? 21 : 30) * 4 * flight * (1 - flight) : 0;
+
+    const crouch = jumping ? pulse(time, 0, 0.10, hopTakeoff) : 0;
+    const landing = jumping ? pulse(time, hopLanding, 0.66, hopDuration) : 0;
+    const stretch = jumping ? pulse(time, 0.11, 0.22, 0.39) : 0;
+    const firstPaw = jumping ? pulse(time, 0.12, 0.33, hopLanding) : 0;
+    const secondPaw = jumping ? pulse(time, 0.16, 0.39, 0.63) : 0;
+    const tail = jumping ? pulse(time, 0.18, 0.45, 0.64) : 0;
+    const settle = 1 - Math.exp(-dt * 24);
+    const squash = 1 - (0.13 * crouch + 0.16 * landing - 0.09 * stretch) * (second ? 0.75 : 1);
+    state.bodySquash += (squash - state.bodySquash) * settle;
+    state.hopLeftPaw += ((second ? secondPaw : firstPaw) - state.hopLeftPaw) * settle;
+    state.hopRightPaw += ((second ? firstPaw : secondPaw) - state.hopRightPaw) * settle;
+    state.hopTail += (tail - state.hopTail) * settle;
+    const headDip = jumping ? 4 * crouch - 3 * stretch + 5 * pulse(time, 0.55, 0.70, hopDuration) : 0;
+    state.hopHead += (headDip - state.hopHead) * settle;
+    if (!jumping) hopStart = null;
+  }
+
+  function releasePaw(paw, rest, dt) {
+    const decay = Math.exp(-dt * 21);
+    paw.x = rest.x + (paw.x - rest.x) * decay;
+    paw.y = rest.y + (paw.y - rest.y) * decay;
+    return Math.hypot(paw.x - rest.x, paw.y - rest.y) > 0.75;
+  }
 
   function draw() {
     renderer.drawScene(context, skin, state, { kbTheme: theme, whiteOutline: true });
@@ -15,24 +59,59 @@
   function animate(now) {
     if (!running || !skin) return;
     const dt = Math.min(0.05, (now - (lastTime || now)) / 1000);
-    const elapsed = (now - motionStart) / 1000;
     lastTime = now;
     state.time += dt;
+    const resting = activity === 'resting' && !drag;
     if (!drag && now >= nextKey && queue.length) {
+      const leftPaw = state.leftPaw, rightPaw = state.rightPaw;
       renderer.triggerKeyTap(state, skin, queue.shift());
+      if (state.leftPaw !== leftPaw) leftTapUntil = now + 65;
+      if (state.rightPaw !== rightPaw) rightTapUntil = now + 65;
       nextKey = now + 85;
+      if (resting) motionStart = now;
     }
-    const phase = state.time % 4;
-    state.blinkProgress = Math.max(0, 1 - Math.abs(phase - 3) / 0.12);
-    state.headYaw = activity === 'waiting' ? 0.2
-      : activity === 'searching' ? Math.sin(elapsed * 5) * 0.4 : Math.sin(elapsed * 2) * 0.12;
-    state.eyeGazeX = state.headYaw;
-    const lap = activity === 'playing' ? elapsed % 1.2 : Math.min(elapsed, 0.85);
-    state.headOffsetY = ['celebrating', 'playing'].includes(activity) ? -16 * Math.sin(Math.PI * Math.min(1, lap / 0.85)) : 0;
+    if (state.leftPawActive && now >= leftTapUntil) {
+      state.leftPawActive = releasePaw(state.leftPaw, renderer.LEFT_PAW_REST, dt);
+    }
+    if (state.rightPawActive && now >= rightTapUntil) {
+      state.rightPawActive = releasePaw(state.rightPaw, renderer.RIGHT_PAW_REST, dt);
+    }
+    const feedbackFade = Math.exp(-dt * 8);
+    for (const key of Object.keys(state.keyGlow)) {
+      state.keyGlow[key] *= feedbackFade;
+      if (state.keyGlow[key] < 0.01) delete state.keyGlow[key];
+    }
+    state.earTwitch *= feedbackFade;
+    state.tailPhase += dt * 1.55;
+    const elapsed = (now - motionStart) / 1000;
+    const thinking = activity === 'thinking' && !drag;
+    const yawn = resting && elapsed >= 2 && elapsed < 3;
+    const sleeping = resting && elapsed >= 3.5;
+    const headEase = 1 - Math.exp(-dt * 9);
+    const eyeEase = 1 - Math.exp(-dt * 18);
+    const yaw = drag ? 0 : activity === 'waiting' ? 0.2
+      : activity === 'searching' ? Math.sin(elapsed * 5) * 0.4 : 0;
+    const pitch = thinking ? -0.62 : yawn ? -0.28 : 0;
+    const tilt = thinking ? 0.12 + 0.035 * Math.sin(elapsed * 2.4) : 0;
+    const gazeX = thinking ? 0.48 + 0.14 * Math.sin(elapsed * 2.1) : yaw;
+    const gazeY = thinking ? -0.76 : 0;
+    const blink = pulse(state.time % 4, 2.93, 3.00, 3.13);
+    const lids = sleeping ? 1 : Math.max(blink, state.yawnAmount * 0.55);
+    state.sleepiness += ((sleeping ? 1 : 0) - state.sleepiness) * (1 - Math.exp(-dt * 5));
+    state.blinkProgress += (lids - state.blinkProgress) * eyeEase;
+    state.headYaw += (yaw - state.headYaw) * headEase;
+    state.headPitch += (pitch - state.headPitch) * headEase;
+    state.headTilt += (tilt - state.headTilt) * headEase;
+    state.eyeGazeX += (gazeX - state.eyeGazeX) * eyeEase;
+    state.eyeGazeY += (gazeY - state.eyeGazeY) * eyeEase;
+    const playTime = (elapsed % 1.2) / 0.85;
+    const playLift = activity === 'playing' && !drag && playTime < 1 ? -16 * Math.sin(Math.PI * playTime) : 0;
+    state.headOffsetY += (playLift - state.headOffsetY) * headEase;
+    updateHop(now, dt);
     const damping = Math.exp(-dt * 8);
     state.dragSwingTarget *= damping;
     state.dragSwingYTarget *= damping;
-    renderer.stepPhysicsExtras(state, skin, drag ? 'drag' : 'idle', dt);
+    renderer.stepPhysicsExtras(state, skin, drag ? 'drag' : sleeping ? 'sleep' : yawn ? 'yawn' : 'idle', dt, false);
     draw();
     frame = requestAnimationFrame(animate);
   }
@@ -55,9 +134,12 @@
     }
     state = renderer.createDefaultState();
     drag = null;
+    activity = 'resting';
+    hopStart = null;
     queue = [];
-    nextKey = 0;
+    nextKey = leftTapUntil = rightTapUntil = 0;
     lastTime = 0;
+    motionStart = performance.now();
     draw();
     if (running) frame = requestAnimationFrame(animate);
     return 'ok';
@@ -80,24 +162,43 @@
         state.scruffDrag = 1;
       }
     }
+    const endedDrag = drag && !dragPosition;
     drag = dragPosition;
+    const now = performance.now();
     if (newActivity !== activity) {
+      if (newActivity === 'celebrating' && animatePet && !drag) {
+        if (hopStart === null || (now - hopStart) / 1000 >= hopEnd) {
+          hopStart = now;
+          hopEnd = 2 * hopDuration;
+        }
+      } else if (hopStart !== null) {
+        const elapsed = (now - hopStart) / 1000;
+        // Finish the airborne part and absorb the landing. Skip any unstarted jump.
+        const start = elapsed >= hopDuration ? hopDuration : 0;
+        hopEnd = elapsed < start + hopTakeoff ? elapsed : Math.min(hopEnd, start + hopDuration);
+      }
       activity = newActivity;
-      motionStart = performance.now();
+      motionStart = now;
+    } else if (activity === 'resting' && (endedDrag || keyLabels.length)) {
+      motionStart = now;
     }
     if (!drag) queue = queue.concat(keyLabels.map(label => keys.get(label)).filter(Boolean)).slice(-64);
     if (animatePet) {
       if (!running) {
         lastTime = 0;
+        motionStart = now;
         frame = requestAnimationFrame(animate);
       }
       if (drag && !state.isScruffDragging) {
+        hopStart = null;
+        state.celebrationLift = 0;
         renderer.stepPhysicsExtras(state, skin, 'drag', 0.001);
         draw();
       }
     } else {
       cancelAnimationFrame(frame);
       queue = [];
+      hopStart = null;
       state = renderer.createDefaultState();
       if (drag) {
         state.scruffDrag = 1;

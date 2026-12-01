@@ -8,9 +8,9 @@
 <text x="56" y="208" font-size="13" style="fill:#59636e">上层 · App</text>
 <rect x="40" y="424" width="820" height="128" rx="16" fill="none" stroke="#afb8c1" stroke-width="1.5" stroke-dasharray="6 6"/>
 <text x="56" y="448" font-size="13" style="fill:#59636e">中层 · 引擎</text>
-<path d="M244.0 340.0L256.0 340.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
-<path d="M444.0 340.0L450.0 340.0L450.0 334.0L456.0 334.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
-<path d="M350.0 376.0L350.0 284.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<path d="M244.0 334.0L256.0 334.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<path d="M444.0 334.0L456.0 334.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
+<path d="M350.0 364.0L350.0 284.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
 <path d="M150.0 228.0L150.0 124.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
 <path d="M350.0 228.0L350.0 124.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
 <path d="M550.0 228.0L550.0 124.0" stroke="#59636e" stroke-width="1.5" fill="none" marker-end="url(#a)"/>
@@ -39,15 +39,13 @@
 <text x="450.0" y="252.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:#ffffff">把状态交给系统扩展</text>
 <text x="450.0" y="273.0" text-anchor="middle" font-size="12.5" style="fill:#ddf4ff">App Group 里的快照和列表（会话 · Bot · Mini Apps · 分享目标）· WatchConnectivity</text>
 </g>
-<g class="n"><rect x="56" y="304" width="188" height="72" rx="12" fill="#0969da" stroke="none" stroke-width="1.5"/>
-<text x="150.0" y="327.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:#ffffff">SwiftUI 界面</text>
-<text x="150.0" y="348.0" text-anchor="middle" font-size="12" class="m" style="fill:#ddf4ff">app/DshIOS/Views</text>
-<text x="150.0" y="366.0" text-anchor="middle" font-size="12.5" style="fill:#ddf4ff">桌宠提醒 → 原会话或审批</text>
+<g class="n"><rect x="56" y="304" width="188" height="60" rx="12" fill="#0969da" stroke="none" stroke-width="1.5"/>
+<text x="150.0" y="330.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:#ffffff">SwiftUI 界面</text>
+<text x="150.0" y="351.0" text-anchor="middle" font-size="12" class="m" style="fill:#ddf4ff">app/DshIOS/Views</text>
 </g>
-<g class="n"><rect x="256" y="304" width="188" height="72" rx="12" fill="#0969da" stroke="none" stroke-width="1.5"/>
-<text x="350.0" y="327.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:#ffffff">状态模型</text>
-<text x="350.0" y="348.0" text-anchor="middle" font-size="12.5" style="fill:#ddf4ff">SessionModel · BotModel…</text>
-<text x="350.0" y="366.0" text-anchor="middle" font-size="12.5" style="fill:#ddf4ff">DeskPetTasks · 保存未读结果</text>
+<g class="n"><rect x="256" y="304" width="188" height="60" rx="12" fill="#0969da" stroke="none" stroke-width="1.5"/>
+<text x="350.0" y="330.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:#ffffff">状态模型</text>
+<text x="350.0" y="351.0" text-anchor="middle" font-size="12.5" style="fill:#ddf4ff">SessionModel · BotModel…</text>
 </g>
 <g class="n"><rect x="456" y="304" width="188" height="60" rx="12" fill="#0969da" stroke="none" stroke-width="1.5"/>
 <text x="550.0" y="330.0" text-anchor="middle" font-size="15" font-weight="600" style="fill:#ffffff">EngineClient</text>

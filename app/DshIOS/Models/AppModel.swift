@@ -115,7 +115,6 @@ final class AppModel {
     /// between visits as remote ones are. A new engine generation starts with none.
     @ObservationIgnored private(set) lazy var localSessions = SessionKeeper<SessionModel>()
     let deskPetCreation = DeskPetCreation()
-    let deskPetTasks = DeskPetTasks()
 
     private(set) var workspaces: [Workspace] = []
     private(set) var pinned: [String] = []
@@ -453,7 +452,6 @@ final class AppModel {
             completionUnread = completionUnread.intersection(next.keys)
             sessions = next
             hasLoadedSessionCatalog = true
-            deskPetTasks.refresh(in: self)
             childSessions = Dictionary(grouping: next.values.filter { $0.isSubagent && $0.parentId != nil }, by: { $0.parentId ?? "" })
                 .mapValues { $0.sorted { $0.updatedAt < $1.updatedAt }.map(\.id) }
             reportRunning()
@@ -680,7 +678,6 @@ final class AppModel {
             connected = true
             generation += 1
             if reconnect { await refreshSessions() }
-            else { deskPetTasks.refresh(in: self) }
             if UserDefaults.standard.string(forKey: ThemePreference.pendingKey) != nil {
                 syncThemePreference()
             }
@@ -706,7 +703,6 @@ final class AppModel {
             eventCount("api-session/status").value += 1
             let args = frame["args"].array
             guard let id = args.first?.string, let running = args.dropFirst().first?.bool else { return }
-            let wasRunning = runningStatus[id] ?? sessions[id]?.running
             runningStatus[id] = running
             if let old = sessions[id]?.running, old != running {
                 observeRunning(id, from: old, to: running)
@@ -716,8 +712,6 @@ final class AppModel {
                 scheduleRefresh()
             }
             if sessions[id] == nil { scheduleRefresh() }
-            if running { deskPetTasks.observeRunning(id, in: self, started: wasRunning == false) }
-            else { deskPetTasks.refresh(in: self) }
         case "emit" where frame["event"].string?.hasPrefix("deepseek-account/") == true:
             account.handle(event: frame["event"].string ?? "")
         case "emit":
