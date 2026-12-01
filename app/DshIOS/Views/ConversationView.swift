@@ -377,6 +377,7 @@ struct ConversationView: View {
                     .id(model.sessionId)
             }
         }
+        .modifier(DeskPetTouchTracking())
         .background { AppBackground().ignoresSafeArea(.container) }
         .modifier(ComposerDrop(composer: model.composer, enabled: model.subagentReadOnly(parentAvailable: parentAvailable(model)) == nil))
         // Under the toolbar: what is inside an inspector's main view does not reach the navigation bar.

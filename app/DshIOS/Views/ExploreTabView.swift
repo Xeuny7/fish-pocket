@@ -15,6 +15,7 @@ struct ExploreTabView: View {
     @Binding var path: [Route]
     @State private var phoneControl = PhoneControlService()
     @State private var watch = WatchPairing.current
+    @State private var miniApps = MiniAppStore.shared
     /// Settings and model settings use the settings appearance, as do pages pushed from them.
     /// it is in: put on just before 设置 is pushed, taken off once the stack is back at this page,
     /// which the look does not change. Never in the same update as a push: before iOS 26 the stack,
@@ -35,6 +36,13 @@ struct ExploreTabView: View {
                 } header: {
                     Text("常用设置").foregroundStyle(Palette.secondary)
                 }
+                Section {
+                    row(.miniApps, Text(MiniAppsPage.tabTitle), .miniApps, "与 AI 共创",
+                        status: miniApps.apps.isEmpty ? nil : String(localized: "\(miniApps.apps.count) 个 Mini App"))
+                } header: {
+                    Text("创作").foregroundStyle(Palette.secondary)
+                }
+                .groupedRow()
                 Section {
                     row(.plugins, Text("插件市场"), .plugins, "查找和安装插件")
                     row(.connectors, Text("连接器"), .connectors, "GitHub、Notion 等服务和本机能力", status: connectorStatus)
@@ -127,7 +135,13 @@ struct ExploreTabView: View {
             .task { await phoneControl.refresh() }
             .task { await app.fishPocket.loadAppOptions() }
             .task { await app.account.refreshDetails() }
-            .onAppear { watch = WatchPairing.current }
+            .onAppear {
+                watch = WatchPairing.current
+                miniApps.refresh()
+            }
+            .onChange(of: path.isEmpty) { _, root in
+                if root { miniApps.refresh() }
+            }
             .onChange(of: scenePhase) { _, phase in
                 guard phase == .active else { return }
                 watch = WatchPairing.current

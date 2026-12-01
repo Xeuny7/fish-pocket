@@ -60,13 +60,17 @@ final class ComposerContext {
         }
     }
 
-    func loadCatalog(_ model: SessionModel) async {
+    func loadCatalog(_ model: SessionModel) async { await loadCatalog(client: model.client) }
+
+    func loadCatalog(client: EngineClient) async {
         catalogLoading = true
         defer { catalogLoading = false }
-        guard let value = try? await model.client.call("session/modelCatalog") else { return }
+        guard let value = try? await client.call("session/modelCatalog"), !Task.isCancelled else { return }
         catalogLoaded = true
         if let provider = value["default"]["provider"].string, let id = value["default"]["model"].string {
             catalogDefault = (provider, id, value["default"]["reasoningEffort"].string)
+        } else {
+            catalogDefault = nil
         }
         let groups = value["groups"].array.map { group in
             let id = group["id"].string ?? ""
@@ -138,7 +142,7 @@ final class ComposerContext {
 
     /// The session's choice, or the catalog default a fresh session will use.
     func selection(_ model: SessionModel) -> (provider: String, model: String, effort: String?)? {
-        model.modelSelection ?? catalogDefault.map { ($0.provider, $0.model, nil) }
+        model.modelSelection ?? catalogDefault
     }
 
     private func choice(_ provider: String, _ model: String) -> ModelChoice? {

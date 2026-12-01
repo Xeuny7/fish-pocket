@@ -36,7 +36,7 @@ struct BotTeamSettingsView: View {
                 }
                 NavigationLink { DefaultBotModelPage() } label: {
                     SettingsRowLabel("新 Bot 的默认模型", icon: "cpu",
-                                     value: team.prefs["defaultBotModel"].string.flatMap(team.modelName) ?? String(localized: "跟随 DSH"))
+                                     value: team.prefs["defaultBotModel"].string.flatMap(team.modelName) ?? String(localized: "跟随会话"))
                 }
             } header: {
                 Text("偏好")
@@ -97,7 +97,7 @@ struct BotTeamSettingsView: View {
 }
 
 /// The model a new Bot starts on: DSH's default, or one the team picks.
-private struct DefaultBotModelPage: View {
+struct DefaultBotModelPage: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
@@ -107,7 +107,7 @@ private struct DefaultBotModelPage: View {
                 Picker(selection: Binding(get: { team.prefs["defaultBotModel"].string ?? "" }, set: { ref in
                     Task { await team.setPrefs(["defaultBotModel": ref.isEmpty ? .null : .string(ref)]) }
                 })) {
-                    Text(team.team["defaultModel"].string.flatMap(team.modelName).map { String(localized: "跟随 DSH（\($0)）") } ?? String(localized: "跟随 DSH")).tag("")
+                    Text(team.team["defaultModel"].string.flatMap(team.modelName).map { String(localized: "跟随会话（\($0)）") } ?? String(localized: "跟随会话")).tag("")
                     ForEach(team.models.compactMap { item in item["ref"].string.map { (ref: $0, name: item["name"].string ?? $0) } }, id: \.ref) { item in
                         Text(item.name).tag(item.ref)
                     }

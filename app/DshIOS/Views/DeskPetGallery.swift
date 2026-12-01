@@ -136,7 +136,7 @@ private struct PetExport: FileDocument {
 struct DeskPetPreview: View {
     let pet: StoredDeskPet
     @Environment(\.dismiss) private var dismiss
-    @AppStorage(PetDefaults.style) private var style = "rabbit"
+    @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
     @AppStorage(PetDefaults.enabled) private var enabled = false
 
     var body: some View {

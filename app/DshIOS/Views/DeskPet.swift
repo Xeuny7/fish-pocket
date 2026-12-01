@@ -1,12 +1,14 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 enum PetActivity: Int, CaseIterable {
-    case resting, thinking, playing, coding, searching, celebrating, waitingForApproval
+    case resting, thinking, playing, coding, searching, celebrating, waitingForApproval, standby
 
     var workshopName: String {
         switch self {
         case .resting: "resting"
+        case .standby: "standby"
         case .thinking: "thinking"
         case .playing: "playing"
         case .coding: "coding"
@@ -19,6 +21,7 @@ enum PetActivity: Int, CaseIterable {
     var title: LocalizedStringKey {
         switch self {
         case .resting: "休闲"
+        case .standby: "待机动作"
         case .thinking: "思考"
         case .celebrating: "完成"
         case .waitingForApproval: "等你确认"
@@ -42,13 +45,12 @@ enum PetActivity: Int, CaseIterable {
 }
 
 enum DeskPetStyle: Equatable {
-    case rabbit, kuroCat, custom(StoredDeskPet)
+    case kuroCat, custom(StoredDeskPet)
 
-    static let builtIn: [Self] = [.rabbit, .kuroCat]
+    static let builtIn: [Self] = [.kuroCat]
 
     var id: String {
         switch self {
-        case .rabbit: "rabbit"
         case .kuroCat: "kuroCat"
         case .custom(let pet): pet.id.uuidString
         }
@@ -63,7 +65,6 @@ enum DeskPetStyle: Equatable {
 
     var usesKuroCat: Bool {
         switch self {
-        case .rabbit: false
         case .kuroCat: true
         case .custom(let pet): pet.workshop != nil
         }
@@ -77,7 +78,6 @@ enum DeskPetStyle: Equatable {
 
     var title: Text {
         switch self {
-        case .rabbit: Text("软耳兔")
         case .kuroCat: Text("KuroCat 小黑猫")
         case .custom(let pet): Text(verbatim: pet.name)
         }
@@ -86,8 +86,6 @@ enum DeskPetStyle: Equatable {
     @MainActor @ViewBuilder
     var thumbnail: some View {
         switch self {
-        case .rabbit:
-            Image("DeskRabbit-rest").resizable().scaledToFit()
         case .kuroCat:
             Image("DeskKuroCat-rest").resizable().scaledToFit()
         case .custom(let pet):
@@ -99,8 +97,6 @@ enum DeskPetStyle: Equatable {
     func sprite(activity: PetActivity, stroke: KuroCatStroke = KuroCatStroke(),
                 dragPosition: CGPoint? = nil, usesWorkshopScene: Bool = false) -> some View {
         switch self {
-        case .rabbit:
-            PetSprite(activity: activity).transition(.identity)
         case .kuroCat:
             if usesWorkshopScene || DeskPetLibrary.shared.keyboard != nil {
                 DraggableKuroCat(keyboard: DeskPetLibrary.shared.keyboard, activity: activity, stroke: stroke,
@@ -115,7 +111,7 @@ enum DeskPetStyle: Equatable {
                                   activity: activity.workshopName, stroke: stroke, dragPosition: dragPosition)
                     .id(pet.id).transition(.identity)
             } else {
-                CustomDeskPet(pet: pet).id(pet.id).transition(.identity)
+                CustomDeskPet(pet: pet, standby: activity == .standby).id(pet.id).transition(.identity)
             }
         }
     }
@@ -146,9 +142,11 @@ private struct DraggableKuroCat: View {
 enum PetDefaults {
     static let style = "dsh.deskPet.style"
     static let enabled = "dsh.deskPet.enabled"
+    static let standby = "dsh.deskPet.standby"
+    static let initialStyle = "kuroCat"
     @MainActor
     static var kuroCatSelected: Bool {
-        let selected = UserDefaults.standard.string(forKey: style) ?? DeskPetStyle.rabbit.id
+        let selected = UserDefaults.standard.string(forKey: style) ?? initialStyle
         return DeskPetStyle(id: selected, library: .shared)?.usesKuroCat == true
     }
 
@@ -247,7 +245,7 @@ struct DeskPetLayer: View {
     let covered: Bool
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(PetDefaults.enabled) private var enabled = false
-    @AppStorage(PetDefaults.style) private var style = "rabbit"
+    @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
 
     var body: some View {
         if enabled && scenePhase == .active && !covered,
@@ -368,8 +366,8 @@ private struct ActiveDeskPet: View {
                     CGPoint(x: value.translation.width / bounds.dimensions.width,
                             y: value.translation.height / bounds.dimensions.height)
                 }
-                style.sprite(activity: current, stroke: model.composer.kuroCatStroke,
-                             dragPosition: dragPosition, usesWorkshopScene: true)
+                LiveDeskPet(style: style, activity: current, composer: model.composer,
+                            dragPosition: dragPosition)
                     .frame(width: bounds.dimensions.width, height: bounds.dimensions.height)
                     .contentShape(PetHitArea(footprint: bounds.footprint))
                     .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .named(canvas))
@@ -403,7 +401,7 @@ private struct ActiveDeskPet: View {
             do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
             guard !Task.isCancelled, celebrationCandidate == seq, model.consumeDeskPetCompletion(seq) else { return }
             celebrating = seq
-            do { try await Task.sleep(for: .seconds(2 * RabbitMotion.hop.duration)) } catch { return }
+            do { try await Task.sleep(for: .seconds(2 * Double(KuroMotion.hop.frameCount) / PetAtlas.framesPerSecond)) } catch { return }
             if celebrating == seq { celebrating = nil }
         }
         .onChange(of: celebrationCandidate) { _, candidate in
@@ -426,8 +424,9 @@ struct DeskPetSettingsPage: View {
     }
     @State private var choosingFile = false
     @State private var importing = false
+    @AppStorage(PetDefaults.standby) private var standbyEnabled = true
     @AppStorage(PetDefaults.enabled) private var enabled = false
-    @AppStorage(PetDefaults.style) private var style = "rabbit"
+    @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
     @AppStorage(PetDefaults.size) private var size = PetDefaults.initialSize
     @AppStorage(PetDefaults.x) private var x = 0.0
     @AppStorage(PetDefaults.y) private var y = 1.0
@@ -438,6 +437,7 @@ struct DeskPetSettingsPage: View {
             Section {
                 Toggle("显示桌宠", isOn: Binding(get: { enabled && selected != nil }, set: { enabled = $0 }))
                     .disabled(selected == nil)
+                Toggle("待机动作", isOn: $standbyEnabled)
             }
             .groupedRow()
             Section("桌宠外观") {
@@ -522,11 +522,19 @@ struct DeskPetSettingsPage: View {
 private struct CustomDeskPet: View {
     let pet: StoredDeskPet
     var thumbnail = false
+    var standby = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var image: UIImage?
 
     var body: some View {
         Color.clear.overlay {
-            if let image { Picture(image: image, contentMode: .fit) }
+            if let image {
+                let breathing = standby && !reduceMotion
+                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !breathing)) { tick in
+                    let breath = breathing ? 0.98 + 0.02 * cos(tick.date.timeIntervalSinceReferenceDate * 2) : 1
+                    Picture(image: image, contentMode: .fit).scaleEffect(x: 1, y: CGFloat(breath), anchor: .bottom)
+                }
+            }
         }
         .task(id: pet.id) {
             let url = DeskPetLibrary.shared.imageURL(for: pet)
@@ -536,136 +544,6 @@ private struct CustomDeskPet: View {
             }.value
             if !Task.isCancelled { image = picture }
         }
-    }
-}
-
-private enum RabbitMotion: String {
-    case blink, look, hop, code, search
-
-    var frameCount: Int {
-        switch self {
-        case .blink: 9
-        case .look: 39
-        case .hop: 25
-        case .code: 37
-        case .search: 49
-        }
-    }
-
-    var duration: TimeInterval { Double(frameCount) / PetAtlas.framesPerSecond }
-}
-
-private struct PetSprite: View {
-    let activity: PetActivity
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-
-    private var activeMotion: RabbitMotion? {
-        switch activity {
-        case .resting, .waitingForApproval: nil
-        case .thinking: .look
-        case .playing, .celebrating: .hop
-        case .coding: .code
-        case .searching: .search
-        }
-    }
-
-    var body: some View {
-        Group {
-            if activity == .waitingForApproval {
-                StillRabbit(pose: "left")
-            } else if reduceMotion || scenePhase != .active {
-                StillRabbit(pose: activeMotion == .look ? "right" : (activeMotion?.rawValue ?? "rest"))
-            } else {
-                ZStack {
-                    Group {
-                        if let activeMotion {
-                            RepeatingRabbit(motion: activeMotion)
-                        } else {
-                            IdleRabbit()
-                        }
-                    }
-                    .id(activity)
-                    .transition(.opacity)
-                }
-                .animation(.easeInOut(duration: 0.16), value: activity)
-            }
-        }
-    }
-}
-
-private struct StillRabbit: View {
-    var pose = "rest"
-
-    var body: some View {
-        Image("DeskRabbit-\(pose)")
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-    }
-}
-
-private struct RepeatingRabbit: View {
-    let motion: RabbitMotion
-    @State private var start = Date()
-
-    var body: some View {
-        RabbitPlayback(motion: motion, start: start, repeats: true)
-    }
-}
-
-/// Schedule occasional motion only while the sprite is visible.
-private struct IdleRabbit: View {
-    private struct Playback {
-        let motion: RabbitMotion
-        let start: Date
-    }
-
-    @State private var playback: Playback?
-
-    var body: some View {
-        Group {
-            if let playback {
-                RabbitPlayback(motion: playback.motion, start: playback.start, repeats: false)
-            } else {
-                StillRabbit()
-            }
-        }
-        .task { await animate() }
-    }
-
-    @MainActor
-    private func animate() async {
-        guard !Task.isCancelled else { return }
-        playback = nil
-        let actions: [(RabbitMotion, ClosedRange<Double>)] = [
-            (.blink, 2.2...3.5), (.look, 2.8...4.2), (.hop, 3.8...5.5)
-        ]
-        do {
-            while !Task.isCancelled {
-                for (motion, pause) in actions {
-                    try await Task.sleep(for: .seconds(Double.random(in: pause)))
-                    try Task.checkCancellation()
-                    playback = Playback(motion: motion, start: Date())
-                    try await Task.sleep(for: .seconds(motion.duration))
-                    try Task.checkCancellation()
-                    playback = nil
-                }
-            }
-        } catch {
-            // The view disappeared or another activity took its place.
-        }
-    }
-}
-
-private struct RabbitPlayback: View {
-    let motion: RabbitMotion
-    let start: Date
-    let repeats: Bool
-
-    var body: some View {
-        PetAtlas(asset: "DeskRabbit-motion-\(motion.rawValue)", frameCount: motion.frameCount,
-                 start: start, repeats: repeats)
     }
 }
 
@@ -703,15 +581,55 @@ private struct PetAtlas: View {
     }
 }
 
+/// The timer belongs to the visible pet. Its identity changes whenever it must wake or rearm.
+private struct LiveDeskPet: View {
+    private struct IdleInput: Equatable {
+        let style: String
+        let touch: Int
+        let input: Int
+    }
+
+    let style: DeskPetStyle
+    let activity: PetActivity
+    let composer: ComposerModel
+    var dragPosition: CGPoint?
+    @Environment(\.deskPetTouches) private var touches
+    @AppStorage(PetDefaults.standby) private var standbyEnabled = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var standingBy: IdleInput?
+
+    private var idleInput: IdleInput? {
+        guard standbyEnabled, !reduceMotion, scenePhase == .active,
+              activity == .resting, dragPosition == nil, touches?.pressed != true else { return nil }
+        return IdleInput(style: style.id, touch: touches?.revision ?? 0, input: composer.deskPetInputRevision)
+    }
+
+    var body: some View {
+        let input = idleInput
+        let current = input != nil && standingBy == input ? PetActivity.standby : activity
+        style.sprite(activity: current, stroke: composer.kuroCatStroke,
+                     dragPosition: dragPosition, usesWorkshopScene: true)
+            .task(id: input) {
+                guard !Task.isCancelled else { return }
+                standingBy = nil
+                guard let input else { return }
+                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                guard !Task.isCancelled, idleInput == input else { return }
+                standingBy = input
+            }
+    }
+}
+
 struct DraftDeskPet: View {
-    let stroke: KuroCatStroke
+    let composer: ComposerModel
     @AppStorage(PetDefaults.enabled) private var enabled = false
-    @AppStorage(PetDefaults.style) private var style = "rabbit"
+    @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
     @AppStorage(PetDefaults.size) private var size = PetDefaults.initialSize
 
     var body: some View {
         if enabled, let selected = DeskPetStyle(id: style, library: .shared) {
-            selected.sprite(activity: .resting, stroke: stroke, usesWorkshopScene: true)
+            LiveDeskPet(style: selected, activity: .resting, composer: composer)
                 .frame(width: CGFloat(min(size, 72)), height: CGFloat(min(size, 72)))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.horizontal, 12)
@@ -750,7 +668,7 @@ private struct KuroCatSprite: View {
             } else if let tap {
                 PetAtlas(asset: "DeskKuroCat-keys-\(tap.row)", frameCount: KuroCatKey.frames,
                          start: tapStart, repeats: false, key: tap)
-            } else if activity == .waitingForApproval {
+            } else if activity == .resting || activity == .waitingForApproval {
                 Image("DeskKuroCat-rest").resizable().interpolation(.high).scaledToFit()
             } else {
                 KuroCatActivity(activity: activity).id(activity)
@@ -814,7 +732,7 @@ private struct KuroCatActivity: View {
 
     private var motion: KuroMotion {
         switch activity {
-        case .resting, .waitingForApproval: .idle
+        case .resting, .standby, .waitingForApproval: .idle
         case .thinking: .think
         case .coding: .left
         case .searching: .search

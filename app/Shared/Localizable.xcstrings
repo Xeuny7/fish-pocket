@@ -55380,6 +55380,40 @@
         }
       }
     },
+    "待机动作" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Idle animation"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Animación de reposo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待機アニメーション"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "대기 애니메이션"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "待機動作"
+          }
+        }
+      }
+    },
     "待激活" : {
       "localizations" : {
         "en" : {
@@ -69778,6 +69812,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "新增對話"
+          }
+        }
+      }
+    },
+    "新建会话和 Bot 时用的模型。在会话里换了模型，会话的默认也会跟着变；已有的会话和 Bot 不受影响。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Models used for new conversations and bots. Changing the model in a conversation also updates the conversation default. Existing conversations and bots keep their current models."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modelos para conversaciones y bots nuevos. Al cambiar el modelo de una conversación, también se actualiza el predeterminado para conversaciones. Las conversaciones y los bots existentes conservan su modelo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新しい会話とBotで使うモデルです。会話でモデルを変更すると、会話のデフォルトも更新されます。既存の会話とBotのモデルは維持されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "새 대화와 Bot에 사용할 모델입니다. 대화에서 모델을 바꾸면 대화 기본값도 바뀝니다. 기존 대화와 Bot은 현재 모델을 유지합니다."
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "新建會話和 Bot 時用的模型。在會話裡換了模型，會話的預設也會跟著變；已有的會話和 Bot 不受影響。"
           }
         }
       }
@@ -117620,70 +117688,70 @@
         }
       }
     },
-    "跟随 DSH" : {
+    "跟随会话" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Same as DSH"
+            "value" : "Same as conversations"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Como DSH"
+            "value" : "Como las conversaciones"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DSHと同じ"
+            "value" : "会話と同じ"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DSH와 동일"
+            "value" : "대화와 동일"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟隨 DSH"
+            "value" : "跟隨會話"
           }
         }
       }
     },
-    "跟随 DSH（%@）" : {
+    "跟随会话（%@）" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Same as DSH (%@)"
+            "value" : "Same as conversations (%@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Como DSH (%@)"
+            "value" : "Como las conversaciones (%@)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DSHと同じ（%@）"
+            "value" : "会話と同じ（%@）"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "DSH와 동일(%@)"
+            "value" : "대화와 동일(%@)"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "跟隨 DSH（%@）"
+            "value" : "跟隨會話（%@）"
           }
         }
       }
@@ -118058,40 +118126,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "軟體套件"
-          }
-        }
-      }
-    },
-    "软耳兔" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Floppy-eared Rabbit"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conejo de orejas caídas"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "たれ耳ウサギ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "늘어진 귀 토끼"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "軟耳兔"
           }
         }
       }

@@ -3,7 +3,7 @@ import SwiftUI
 
 struct KuroWorkshopView: View {
     @Environment(AppModel.self) private var app
-    @AppStorage(PetDefaults.style) private var style = "rabbit"
+    @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
     @AppStorage(PetDefaults.enabled) private var enabled = false
     @State private var kind: KuroWorkshop.Kind = .cats
     @State private var entries: [WorkshopEntry] = []

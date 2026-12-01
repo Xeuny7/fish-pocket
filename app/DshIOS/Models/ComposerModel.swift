@@ -193,10 +193,16 @@ final class ComposerModel {
 
     var text: String { didSet { if text != oldValue { persistDraft() } } }
     private(set) var kuroCatStroke = KuroCatStroke()
+    private(set) var deskPetInputRevision = 0
+
+    func recordDeskPetInput() {
+        if UserDefaults.standard.bool(forKey: PetDefaults.enabled) { deskPetInputRevision &+= 1 }
+    }
     @ObservationIgnored private var hardwareStroke: (key: KuroCatKey, time: ContinuousClock.Instant)?
     @ObservationIgnored private var observedStroke: (key: KuroCatKey, time: ContinuousClock.Instant)?
 
     func showKuroCatKey(_ key: KuroCatKey) {
+        recordDeskPetInput()
         guard PetDefaults.kuroCatEnabled else { return }
         hardwareStroke = (key, .now)
         observedStroke = (key, .now)
@@ -219,6 +225,7 @@ final class ComposerModel {
         let previous = text
         guard value != previous else { return }
         text = value
+        recordDeskPetInput()
         guard PetDefaults.kuroCatEnabled, let key = KuroCatKey.singleEdit(from: previous, to: value) else { return }
         if let stroke = observedStroke, stroke.key == key, stroke.time.duration(to: .now) < .milliseconds(80) {
             observedStroke = nil

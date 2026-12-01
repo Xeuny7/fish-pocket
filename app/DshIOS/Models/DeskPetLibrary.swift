@@ -39,6 +39,13 @@ final class DeskPetLibrary {
                   FileManager.default.fileExists(atPath: imageURL(for: pet).path) else { return nil }
             return pet
         }.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        let defaults = UserDefaults.standard
+        if defaults.string(forKey: PetDefaults.style) == "rabbit" {
+            // Respect a previous removal of KuroCat and keep imported pets available.
+            let replacement = styles.first
+            defaults.set(replacement?.id ?? "", forKey: PetDefaults.style)
+            if replacement == nil { defaults.set(false, forKey: PetDefaults.enabled) }
+        }
         if let data = try? Data(contentsOf: keyboardURL) {
             keyboard = try? JSONDecoder().decode(WorkshopKeyboard.self, from: data)
         }
@@ -88,7 +95,7 @@ final class DeskPetLibrary {
 
     func remove(_ style: DeskPetStyle) throws {
         switch style {
-        case .rabbit, .kuroCat:
+        case .kuroCat:
             guard removedBuiltIns.insert(style.id).inserted else { return }
             UserDefaults.standard.set(removedBuiltIns.sorted(), forKey: Self.removedBuiltInsKey)
         case .custom(let pet):
@@ -99,7 +106,7 @@ final class DeskPetLibrary {
         }
 
         let defaults = UserDefaults.standard
-        let selected = defaults.string(forKey: PetDefaults.style) ?? DeskPetStyle.rabbit.id
+        let selected = defaults.string(forKey: PetDefaults.style) ?? PetDefaults.initialStyle
         if selected == style.id || styles.isEmpty {
             let replacement = styles.first
             defaults.set(replacement?.id ?? "", forKey: PetDefaults.style)

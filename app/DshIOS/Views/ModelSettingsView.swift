@@ -35,8 +35,31 @@ struct ModelSettingsPage: View {
             }
             .settingsRows(fill: Palette.field)
 
+            if mirror.serves(FishPocketEverywhere.modelNamespace) || app.botTeam.status == .ready {
+                Section {
+                    if mirror.serves(FishPocketEverywhere.modelNamespace) {
+                        NavigationLink { DefaultSessionModelPage() } label: {
+                            row("会话", "bubble.left", defaultModel ?? "")
+                        }
+                        .disabled(!mirror.writable)
+                    }
+                    if app.botTeam.status == .ready {
+                        NavigationLink { DefaultBotModelPage() } label: {
+                            row("Bot", "person.crop.square", app.botTeam.prefs["defaultBotModel"].string.map {
+                                app.botTeam.modelName($0) ?? $0
+                            } ?? String(localized: "跟随会话"))
+                        }
+                    }
+                } header: {
+                    Text("默认模型")
+                } footer: {
+                    Text("新建会话和 Bot 时用的模型。在会话里换了模型，会话的默认也会跟着变；已有的会话和 Bot 不受影响。")
+                }
+                .settingsRows(fill: Palette.field)
+            }
+
             Section {
-                NavigationLink { ModelProvidersPage() } label: { row("模型", "cpu", defaultModel ?? "") }
+                NavigationLink { ModelProvidersPage() } label: { row("模型", "cpu") }
                 NavigationLink { VoiceInputSettingsPage() } label: {
                     row("语音输入", "mic", VoicePreferences.shared.source == .volcengine && !VolcSpeech.shared.configured ? String(localized: "未设置") : VoiceService.current(VoicePreferences.shared.source).title)
                 }
@@ -82,7 +105,10 @@ struct ModelSettingsPage: View {
         }
         .followSettings()
         .task { await app.account.refresh() }
-        .task(id: app.settingsRevision) { await loadDefaultModel() }
+        .task(id: mirror.stamp) { await loadDefaultModel() }
+        .task(id: app.botTeam.status == .ready) {
+            if app.botTeam.status == .ready { await app.botTeam.refreshState() }
+        }
         .task(id: app.revision("permission-presets/catalog-changed")) { await loadPermissions() }
     }
 
@@ -147,9 +173,14 @@ struct ModelSettingsPage: View {
     /// The name of the model new sessions start with.
     private func loadDefaultModel() async {
         if let value = try? await app.client.call("session/modelCatalog") {
+            guard !Task.isCancelled else { return }
             let provider = value["default"]["provider"].string, model = value["default"]["model"].string
             let group = value["groups"].array.first { $0["id"].string == provider }
-            defaultModel = group?["models"].array.first { $0["id"].string == model }?["name"].string ?? model
+            let choice = group?["models"].array.first { $0["id"].string == model }
+            let name = choice?["name"].string ?? model
+            let effort = value["default"]["reasoningEffort"].string
+            let level = choice?["reasoning"]["efforts"].array.first { $0["id"].string == effort }?["name"].string
+            defaultModel = name.map { title in [title, level].compactMap { $0 }.joined(separator: " · ") }
         }
     }
 
@@ -170,5 +201,16 @@ struct ModelSettingsPage: View {
             Haptics.error()
             app.showToast(describeFailure(error), duration: 5)
         }
+    }
+}
+
+/// Uses the same catalog and search list as the conversation picker.
+private struct DefaultSessionModelPage: View {
+    @Environment(AppModel.self) private var app
+    @State private var context = ComposerContext()
+
+    var body: some View {
+        ModelSearchList(context: context)
+            .task { await context.loadCatalog(client: app.client) }
     }
 }

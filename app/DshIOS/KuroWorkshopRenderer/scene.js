@@ -98,14 +98,13 @@
     const dt = Math.min(0.05, (now - (lastTime || now)) / 1000);
     lastTime = now;
     state.time += dt;
-    const resting = activity === 'resting' && !drag;
+    const standby = activity === 'standby' && !drag;
     if (!drag && now >= nextKey && queue.length) {
       const leftPaw = state.leftPaw, rightPaw = state.rightPaw;
       renderer.triggerKeyTap(state, skin, queue.shift());
       if (state.leftPaw !== leftPaw) leftTapUntil = now + 65;
       if (state.rightPaw !== rightPaw) rightTapUntil = now + 65;
       nextKey = now + 85;
-      if (resting) motionStart = now;
     }
     if (state.leftPawActive && now >= leftTapUntil) {
       state.leftPawActive = releasePaw(state.leftPaw, renderer.LEFT_PAW_REST, dt);
@@ -122,8 +121,8 @@
     state.tailPhase += dt * 1.55;
     const elapsed = (now - motionStart) / 1000;
     const thinking = activity === 'thinking' && !drag;
-    const yawn = resting && elapsed >= 2 && elapsed < 3;
-    const sleeping = resting && elapsed >= 3.5;
+    const yawn = standby && elapsed < 1;
+    const sleeping = standby && elapsed >= 1.5;
     const blink = pulse(state.time % 4, 2.93, 3.00, 3.13);
     const lids = sleeping ? 1 : Math.max(blink, state.yawnAmount * 0.55);
     state.sleepiness += ((sleeping ? 1 : 0) - state.sleepiness) * (1 - Math.exp(-dt * 5));
@@ -188,10 +187,10 @@
         state.scruffDrag = 1;
       }
     }
-    const endedDrag = drag && !dragPosition;
     drag = dragPosition;
     const now = performance.now();
     if (newActivity !== activity) {
+      if (activity === 'standby') state.sleepiness = 0;
       if (newActivity === 'celebrating' && animatePet && !drag) {
         if (hopStart === null || (now - hopStart) / 1000 >= hopEnd) {
           hopStart = now;
@@ -204,8 +203,6 @@
         hopEnd = elapsed < start + hopTakeoff ? elapsed : Math.min(hopEnd, start + hopDuration);
       }
       activity = newActivity;
-      motionStart = now;
-    } else if (activity === 'resting' && (endedDrag || keyLabels.length)) {
       motionStart = now;
     }
     if (drag) lastKey = null;

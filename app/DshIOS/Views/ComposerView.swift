@@ -105,14 +105,33 @@ struct Badge1017: View {
 /// subsequence match within each provider, under the current model's level.
 /// It is a page of the ＋ tray and, wrapped in `ModelSearchSheet`, a sheet of its own.
 struct ModelSearchList: View {
-    let model: SessionModel
+    let model: SessionModel?
     let context: ComposerContext
     @State private var query = ""
+    @State private var saving = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppModel.self) private var app
+
+    init(model: SessionModel? = nil, context: ComposerContext) {
+        self.model = model
+        self.context = context
+    }
+
+    private var selection: (provider: String, model: String, effort: String?)? {
+        if let model { return context.selection(model) }
+        return context.catalogDefault
+    }
+
+    private var currentChoice: ModelChoice? {
+        guard let selection else { return nil }
+        return context.catalog.first { $0.id == selection.provider }?.models.first { $0.model == selection.model }
+    }
+
+    private var selectionDisabled: Bool { saving || (model == nil && !app.settings.writable) }
 
     var body: some View {
         List {
-            if query.isEmpty, let choice = context.currentChoice(model), !choice.reasoningEfforts.isEmpty {
+            if query.isEmpty, let choice = currentChoice, !choice.reasoningEfforts.isEmpty {
                 Section("档位") { levels(choice) }
             }
             if context.catalogLoading { Text("正在刷新模型列表…").foregroundStyle(Palette.secondary) }
@@ -120,7 +139,7 @@ struct ModelSearchList: View {
                 HStack {
                     Label("\(failure.name) 加载失败：\(failure.message)", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(Palette.secondary)
                     Spacer()
-                    Button("重新加载") { Task { await context.loadCatalog(model) } }.font(.footnote)
+                    Button("重新加载") { Task { await context.loadCatalog(client: app.client) } }.font(.footnote)
                 }
             }
             let groups = filtered
@@ -132,11 +151,14 @@ struct ModelSearchList: View {
                     ForEach(group.models) { choice in
                         Button {
                             Haptics.select()
-                            let selection = context.selection(model)
                             // The same model keeps its level; another starts at its default.
-                            let effort = selection?.provider == choice.provider && selection?.model == choice.model ? selection?.effort : choice.defaultEffort
-                            Task { await model.selectModel(choice, effort: effort) }
-                            dismiss()
+                            let effort = isCurrent(choice) ? selection?.effort : choice.defaultEffort
+                            if let model {
+                                Task { await model.selectModel(choice, effort: effort) }
+                                dismiss()
+                            } else {
+                                Task { await saveDefault(choice, effort: effort, close: choice.reasoningEfforts.isEmpty) }
+                            }
                         } label: {
                             HStack(spacing: 6) {
                                 Text(choice.name).foregroundStyle(Palette.ink)
@@ -145,6 +167,7 @@ struct ModelSearchList: View {
                                 if isCurrent(choice) { Image(systemName: "checkmark").foregroundStyle(Palette.icon) }
                             }
                         }
+                        .disabled(selectionDisabled)
                     }
                 }
             }
@@ -159,18 +182,19 @@ struct ModelSearchList: View {
     @ViewBuilder
     private func levels(_ choice: ModelChoice) -> some View {
         let picker = Picker("档位", selection: Binding(
-            get: { context.selection(model)?.effort ?? choice.defaultEffort ?? "" },
+            get: { selection?.effort ?? choice.defaultEffort ?? "" },
             set: { effort in
                 Haptics.select()
-                Task { await model.selectModel(choice, effort: effort) }
+                if let model { Task { await model.selectModel(choice, effort: effort) } }
+                else { Task { await saveDefault(choice, effort: effort, close: false) } }
             }
         )) {
             ForEach(choice.reasoningEfforts, id: \.id) { effort in Text(effort.name).tag(effort.id) }
         }
         if choice.reasoningEfforts.count <= 5 {
-            picker.pickerStyle(.segmented).labelsHidden()
+            picker.pickerStyle(.segmented).labelsHidden().disabled(selectionDisabled)
         } else {
-            picker.pickerStyle(.menu)
+            picker.pickerStyle(.menu).disabled(selectionDisabled)
         }
     }
 
@@ -184,8 +208,32 @@ struct ModelSearchList: View {
     }
 
     private func isCurrent(_ choice: ModelChoice) -> Bool {
-        let selection = context.selection(model)
-        return selection?.provider == choice.provider && selection?.model == choice.model
+        selection?.provider == choice.provider && selection?.model == choice.model
+    }
+
+    @MainActor
+    private func saveDefault(_ choice: ModelChoice, effort: String?, close: Bool) async {
+        guard !selectionDisabled else { return }
+        let mirror = app.settings
+        let namespace = FishPocketEverywhere.modelNamespace
+        guard let current = mirror.namespace(namespace) else { return }
+        saving = true
+        defer { saving = false }
+        // Same settings namespace as session/selectModel; write the model and level together.
+        var edits: [SettingsOp] = [.set(["provider"], .string(choice.provider)), .set(["model"], .string(choice.model))]
+        if let effort { edits.append(.set(["reasoningEffort"], .string(effort))) }
+        else if current["value"].has(["reasoningEffort"]) { edits.append(.unset(["reasoningEffort"])) }
+        do {
+            try await mirror.mutate(namespace, edits, expectedRevision: current["revision"].int)
+            if close { dismiss() }
+            else {
+                query = ""
+                await context.loadCatalog(client: app.client)
+            }
+        } catch {
+            app.showToast(describeFailure(error), tone: .warning)
+            await context.loadCatalog(client: app.client)
+        }
     }
 }
 
@@ -1092,7 +1140,7 @@ private struct DraftEditor: View {
                 QuoteRail(quotes: composer.quotes) { composer.removeQuote(at: $0) }
                     .padding(.horizontal, 17)
                     .padding(.top, composer.quotes.isEmpty ? 0 : 8)
-                DraftDeskPet(stroke: composer.kuroCatStroke)
+                DraftDeskPet(composer: composer)
                 TextEditor(text: composerDraftBinding(composer))
                     .font(.body)
                     .inkTint()
@@ -1101,6 +1149,7 @@ private struct DraftEditor: View {
                     .padding(.horizontal, 12)
                     .scrollContentBackground(.hidden)
             }
+                .modifier(DeskPetTouchTracking())
                 .background(Palette.background)
                 .navigationTitle("编辑消息")
                 .navigationBarTitleDisplayMode(.inline)

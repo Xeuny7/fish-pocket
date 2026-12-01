@@ -216,8 +216,13 @@ enum ReturnKey {
         weak var composer: ComposerModel?
         var composition = KuroCatComposition()
         var updatingMarkedText = false
+        var lastMarkedText: String?
 
         func reportMarkedText(_ text: String?) {
+            if lastMarkedText != text {
+                lastMarkedText = text
+                composer?.recordDeskPetInput()
+            }
             guard PetDefaults.kuroCatEnabled, let composer else {
                 composition = KuroCatComposition()
                 return
@@ -233,6 +238,7 @@ enum ReturnKey {
         }
 
         @objc func editingDidEnd(_ notification: Notification) {
+            lastMarkedText = nil
             composition = KuroCatComposition()
         }
         /// Presses whose start went to the action: their end is not the text view's either.
@@ -258,6 +264,7 @@ enum ReturnKey {
                 center.addObserver(target, selector: #selector(Target.editingDidEnd(_:)),
                                    name: UITextView.textDidEndEditingNotification, object: view)
                 target.composition = KuroCatComposition()
+                target.lastMarkedText = nil
             }
             target.composer = composer
         }
@@ -272,8 +279,9 @@ enum ReturnKey {
                   let textView = this as? UITextView, textView.isFirstResponder,
                   presses.count == 1, let press = presses.anyObject() as? UIPress,
                   let key = press.key else { return false }
-            if let composer = target.composer, let keycap = key.kuroCatKey {
-                composer.showKuroCatKey(keycap)
+            if let composer = target.composer {
+                if let keycap = key.kuroCatKey { composer.showKuroCatKey(keycap) }
+                else { composer.recordDeskPetInput() }
             }
             guard let action = target.action,
                   key.keyCode == .keyboardReturnOrEnter || key.keyCode == .keypadEnter else { return false }
