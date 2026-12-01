@@ -348,6 +348,15 @@ struct BotMark: View {
     var outline: Color?
     /// A ring around the silhouette: the picked look.
     var ringed = false
+    #if DEBUG
+    struct InputPose {
+        let lookX: Double
+        let lookY: Double
+        let doze: Double
+    }
+
+    var inputPose: InputPose?
+    #endif
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var act: Act?
 
@@ -401,6 +410,13 @@ struct BotMark: View {
 
     private func pose(at date: Date) -> Pose {
         guard !reduceMotion else { return Pose() }
+        #if DEBUG
+        if let inputPose {
+            return Pose(dx: inputPose.lookX * 3, tilt: inputPose.lookX * 4,
+                        stretchX: 1 + inputPose.doze * 0.08, stretchY: 1 - inputPose.doze * 0.18,
+                        gazeX: inputPose.lookX, gazeY: 0.15 + inputPose.lookY, lid: 1 - inputPose.doze * 0.94)
+        }
+        #endif
         var pose = Pose.make(mood: mood, lively: lively, seed: BotCharacter.stableHash(seed), time: date.timeIntervalSinceReferenceDate)
         guard let act else { return pose }
         let elapsed = date.timeIntervalSince(act.at)
