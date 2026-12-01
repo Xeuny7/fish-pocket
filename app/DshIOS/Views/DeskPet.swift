@@ -97,12 +97,12 @@ enum DeskPetStyle: Equatable {
 
     @MainActor @ViewBuilder
     func sprite(activity: PetActivity, stroke: KuroCatStroke = KuroCatStroke(),
-                dragPosition: CGPoint? = nil, supportsDrag: Bool = false) -> some View {
+                dragPosition: CGPoint? = nil, usesWorkshopScene: Bool = false) -> some View {
         switch self {
         case .rabbit:
             PetSprite(activity: activity).transition(.identity)
         case .kuroCat:
-            if supportsDrag || DeskPetLibrary.shared.keyboard != nil {
+            if usesWorkshopScene || DeskPetLibrary.shared.keyboard != nil {
                 DraggableKuroCat(keyboard: DeskPetLibrary.shared.keyboard, activity: activity, stroke: stroke,
                                  dragPosition: dragPosition)
                     .transition(.identity)
@@ -369,7 +369,7 @@ private struct ActiveDeskPet: View {
                             y: value.translation.height / bounds.dimensions.height)
                 }
                 style.sprite(activity: current, stroke: model.composer.kuroCatStroke,
-                             dragPosition: dragPosition, supportsDrag: true)
+                             dragPosition: dragPosition, usesWorkshopScene: true)
                     .frame(width: bounds.dimensions.width, height: bounds.dimensions.height)
                     .contentShape(PetHitArea(footprint: bounds.footprint))
                     .gesture(DragGesture(minimumDistance: 6, coordinateSpace: .named(canvas))
@@ -711,7 +711,7 @@ struct DraftDeskPet: View {
 
     var body: some View {
         if enabled, let selected = DeskPetStyle(id: style, library: .shared) {
-            selected.sprite(activity: .resting, stroke: stroke)
+            selected.sprite(activity: .resting, stroke: stroke, usesWorkshopScene: true)
                 .frame(width: CGFloat(min(size, 72)), height: CGFloat(min(size, 72)))
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .padding(.horizontal, 12)

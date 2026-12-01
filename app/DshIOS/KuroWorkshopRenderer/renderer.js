@@ -4208,11 +4208,14 @@
     const impT = clamp(state.kbImpactTilt || 0, -0.9, 0.9);
     const breath = Math.sin(state.time * 2.1) * 1.6;
     const dizzyWobble = Math.sin(state.time * 9.5) * 0.14 * dizzy;
-    const angerShakeX = anger > 0.08 ? Math.sin(state.time * 42.0) * 3.2 * anger : 0;
+    const bodyShift = state.bodyShiftX / 0.405;
+    const headShiftX = (state.headYaw * RIG.headShiftPerYaw + state.bodyTilt * 36) / 0.405
+      + (anger > 0.08 ? Math.sin(state.time * 42.0) * 3.2 * anger : 0);
     const sceneHeadTilt = state.headTilt * 0.55;
     const headTiltRad = -rightPose * 0.010 + leftPose * 0.012 + sceneHeadTilt + impT * 0.014 + dizzyWobble;
     const headBobY = Math.abs(leftPose - rightPose) * 2.5 + breath * 1.4 + impY * 5.2 +
-      hunt * 16.0 + anger * 5.0 + Math.abs(Math.sin(state.time * 4.8)) * 9.0 * dizzy - lift + 70 * squash + hopHead;
+      hunt * 16.0 + anger * 5.0 + Math.abs(Math.sin(state.time * 4.8)) * 9.0 * dizzy - lift + 70 * squash + hopHead
+      + (state.headOffsetY + state.headPitch * 4.8) / 0.405;
     const headSquashY = 1.0 - Math.max(0, impY) * 0.028 - hunt * 0.062 - anger * 0.022 - 0.48 * squash;
     const headSquashX = 1.0 + Math.max(0, impY) * 0.014 + hunt * 0.045 + anger * 0.018 + 0.26 * squash;
     const earLagX = clamp((state.earTwitch || 0) * 2.8 - (state.hopTail || 0) * 5, -9, 9);
@@ -4295,7 +4298,7 @@
         ctx.scale(catMorphSX, catMorphSY);
         ctx.translate(-582, -340);
       }
-      ctx.translate(582 + angerShakeX, 340 + headBobY);
+      ctx.translate(582 + bodyShift + headShiftX, 340 + headBobY);
       ctx.rotate(headTiltRad);
       ctx.scale(headSquashX, headSquashY);
       ctx.translate(-582, -340);
@@ -4397,7 +4400,7 @@
     // 4-5. Chubby milk-tea arms (+ held comic stylus in tablet mode!)
     if (catAlpha > 0.01) {
       ctx.save();
-      ctx.translate(0, 444 - lift);
+      ctx.translate(bodyShift, 444 - lift);
       ctx.scale(1 + 0.26 * squash, 1 - 0.48 * squash);
       ctx.translate(0, -444);
       if (morph > 0.005) {
@@ -4444,12 +4447,12 @@
     }
 
     ctx.restore();
-    return { v2SpaceAnchors, headBobY, headTiltRad, headSquashX, headSquashY, angerShakeX };
+    return { v2SpaceAnchors, headBobY, headTiltRad, headSquashX, headSquashY, headShiftX };
   }
 
   function drawDouniV2InCanvas(ctx, state, skin, kbThemeName, eyeThemeName, loafMorph) {
     ctx.save();
-    ctx.translate(14.0 + state.bodyShiftX, 22.0);
+    ctx.translate(14.0, 22.0);
     ctx.scale(0.405, 0.405);
     const meta = drawDouniV2InSpace(ctx, state, skin, kbThemeName, eyeThemeName, loafMorph || 0);
     ctx.restore();
@@ -4458,7 +4461,7 @@
     const toCanvas = (px, py) => {
       const dx = (px - 582) * meta.headSquashX;
       const dy = (py - 340) * meta.headSquashY;
-      const vx = 582 + (meta.angerShakeX || 0) + dx * c - dy * s;
+      const vx = 582 + meta.headShiftX + dx * c - dy * s;
       const vy = 340 + meta.headBobY + dx * s + dy * c;
       return { x: 14.0 + state.bodyShiftX + vx * 0.405, y: 22.0 + vy * 0.405 };
     };
@@ -5444,6 +5447,12 @@
     return [nVal, nVel];
   }
 
+  function keycapPoint(cap) {
+    const u = 1 - (cap.xUnits + cap.widthUnits * 0.5);
+    const v = 1 - (cap.row + 0.5) / 5;
+    return screenQuadPoint(u, v);
+  }
+
   function triggerKeyTap(state, skin, cap) {
     const chosen = cap || KEYCAPS[Math.floor(Math.random() * KEYCAPS.length)];
     state.keyGlow[chosen.id] = 1.0;
@@ -5523,9 +5532,7 @@
       return chosen;
     }
 
-    const su = 1 - (chosen.xUnits + chosen.widthUnits * 0.5);
-    const sv = 1 - (chosen.row + 0.5) / 5;
-    const pt = screenQuadPoint(su, sv);
+    const pt = keycapPoint(chosen);
     if (pt.x < 188) {
       state.leftPaw = { x: pt.x, y: pt.y };
       state.leftPawActive = true;
@@ -7837,6 +7844,8 @@
     HIND_FOOT_REST,
     MOUSE_BASE,
     KEYCAPS,
+    keycapPoint,
+    stepSpring,
     screenQuadPoint,
     tabletQuadPoint,
     v2KbPoint,

@@ -8,7 +8,44 @@
   let running = false, frame = 0, queue = [], nextKey = 0, loadRevision = 0;
   let drag = null, hopStart = null, hopEnd = 0;
   let leftTapUntil = 0, rightTapUntil = 0;
+  let lastKey = null, velocity = {};
   const hopTakeoff = 0.16, hopLanding = 0.58, hopDuration = 0.83;
+  const typingLookDuration = 650, typingLeanDuration = 140;
+
+  function spring(field, target, dt, stiffness, damping) {
+    // Substep after a slow frame so the desktop spring remains stable at high stiffness.
+    const steps = Math.max(1, Math.ceil(dt * 60));
+    for (let i = 0; i < steps; i++) {
+      [state[field], velocity[field]] = renderer.stepSpring(
+        state[field], velocity[field] || 0, target, dt / steps, stiffness, damping
+      );
+    }
+  }
+
+  function updateLook(now, dt, elapsed, thinking, yawn, playLift) {
+    const age = lastKey ? now - lastKey.time : Infinity;
+    const key = !drag && age < typingLookDuration ? lastKey.point : null;
+    const typing = key && age < typingLeanDuration;
+    const seatX = renderer.SEAT_ANCHOR.x;
+    // The desktop averages the typing paw with the other paw at the seat origin.
+    const lean = typing ? (key.x - seatX) * 0.5 : 0;
+    spring('bodyShiftX', lean * 0.14, dt, 140, 18);
+    spring('bodyTilt', lean * 0.0011, dt, 140, 18);
+    spring('headOffsetY', playLift + (typing ? 3.5 : 0), dt, 180, 19);
+
+    const yaw = key ? Math.max(-0.85, Math.min(0.85, (key.x - seatX - state.bodyShiftX) / 95))
+      : drag ? 0 : activity === 'waiting' ? 0.2
+        : activity === 'searching' ? Math.sin(elapsed * 5) * 0.4 : 0;
+    const pitch = key ? Math.max(-0.3, Math.min(0.92, (key.y - 124 - state.headOffsetY) / 125))
+      : thinking ? -0.62 : yawn ? -0.28 : 0;
+    spring('headYaw', yaw, dt, 88, 14.5);
+    spring('headPitch', pitch, dt, 88, 14.5);
+    const tilt = key ? lean * 0.0011 * 0.45 + state.headYaw * (0.11 - 0.04 * state.headPitch)
+      : thinking ? 0.12 + 0.035 * Math.sin(elapsed * 2.4) : 0;
+    spring('headTilt', tilt, dt, 130, 16);
+    spring('eyeGazeX', key ? yaw * 0.88 : thinking ? 0.48 + 0.14 * Math.sin(elapsed * 2.1) : yaw, dt, 210, 21);
+    spring('eyeGazeY', key ? pitch * 0.85 : thinking ? -0.76 : 0, dt, 210, 21);
+  }
 
   function ease(value) {
     const t = Math.max(0, Math.min(1, value));
@@ -87,26 +124,13 @@
     const thinking = activity === 'thinking' && !drag;
     const yawn = resting && elapsed >= 2 && elapsed < 3;
     const sleeping = resting && elapsed >= 3.5;
-    const headEase = 1 - Math.exp(-dt * 9);
-    const eyeEase = 1 - Math.exp(-dt * 18);
-    const yaw = drag ? 0 : activity === 'waiting' ? 0.2
-      : activity === 'searching' ? Math.sin(elapsed * 5) * 0.4 : 0;
-    const pitch = thinking ? -0.62 : yawn ? -0.28 : 0;
-    const tilt = thinking ? 0.12 + 0.035 * Math.sin(elapsed * 2.4) : 0;
-    const gazeX = thinking ? 0.48 + 0.14 * Math.sin(elapsed * 2.1) : yaw;
-    const gazeY = thinking ? -0.76 : 0;
     const blink = pulse(state.time % 4, 2.93, 3.00, 3.13);
     const lids = sleeping ? 1 : Math.max(blink, state.yawnAmount * 0.55);
     state.sleepiness += ((sleeping ? 1 : 0) - state.sleepiness) * (1 - Math.exp(-dt * 5));
-    state.blinkProgress += (lids - state.blinkProgress) * eyeEase;
-    state.headYaw += (yaw - state.headYaw) * headEase;
-    state.headPitch += (pitch - state.headPitch) * headEase;
-    state.headTilt += (tilt - state.headTilt) * headEase;
-    state.eyeGazeX += (gazeX - state.eyeGazeX) * eyeEase;
-    state.eyeGazeY += (gazeY - state.eyeGazeY) * eyeEase;
+    state.blinkProgress += (lids - state.blinkProgress) * (1 - Math.exp(-dt * 18));
     const playTime = (elapsed % 1.2) / 0.85;
     const playLift = activity === 'playing' && !drag && playTime < 1 ? -16 * Math.sin(Math.PI * playTime) : 0;
-    state.headOffsetY += (playLift - state.headOffsetY) * headEase;
+    updateLook(now, dt, elapsed, thinking, yawn, playLift);
     updateHop(now, dt);
     const damping = Math.exp(-dt * 8);
     state.dragSwingTarget *= damping;
@@ -133,6 +157,8 @@
       renderer.registerKeyboardTheme(theme, JSON.parse(keyboardJSON).colors);
     }
     state = renderer.createDefaultState();
+    lastKey = null;
+    velocity = {};
     drag = null;
     activity = 'resting';
     hopStart = null;
@@ -182,7 +208,16 @@
     } else if (activity === 'resting' && (endedDrag || keyLabels.length)) {
       motionStart = now;
     }
-    if (!drag) queue = queue.concat(keyLabels.map(label => keys.get(label)).filter(Boolean)).slice(-64);
+    if (drag) lastKey = null;
+    if (animatePet && !drag) {
+      const typed = keyLabels.map(label => keys.get(label)).filter(Boolean);
+      if (typed.length) {
+        const cap = typed[typed.length - 1];
+        // Gaze follows the newest key immediately, independent of the paw animation queue.
+        lastKey = { point: renderer.keycapPoint(cap), time: now };
+        queue = queue.concat(typed).slice(-64);
+      }
+    }
     if (animatePet) {
       if (!running) {
         lastTime = 0;
@@ -200,6 +235,8 @@
       queue = [];
       hopStart = null;
       state = renderer.createDefaultState();
+      lastKey = null;
+      velocity = {};
       if (drag) {
         state.scruffDrag = 1;
         renderer.stepPhysicsExtras(state, skin, 'drag', 0.001);
