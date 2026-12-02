@@ -19,13 +19,16 @@ final class SessionModel {
     private(set) var deskPetCompletion: Int?
     private(set) var deskPetLiveAfter = -1
     @ObservationIgnored private var seenDeskPetCompletion = -1
-
     func consumeDeskPetCompletion(_ seq: Int) -> Bool {
         guard seq > seenDeskPetCompletion else { return false }
         seenDeskPetCompletion = seq
         return true
     }
     private var replyInbox: [String: [JSON]] = [:]
+
+    var hasDeskPetCreationWork: Bool {
+        running || replyInbox.values.contains { !$0.isEmpty }
+    }
 
     var deskPetWorking: Bool {
         running || composer.hasUnacknowledgedPrompt || replyInbox.values.contains { lane in
@@ -192,6 +195,7 @@ final class SessionModel {
             publishTimeline()
             loaded = true
             error = nil
+            app.deskPetCreation.observeAdmissions(in: events, inbox: inbox, sessionId: sessionId)
             app.deskPetCreation.inspect(self, in: app)
         case "event":
             let event = frame["event"]
@@ -202,7 +206,13 @@ final class SessionModel {
             if timeline.apply(event) { publishTimeline() } else { publishTimelineState() }
             updateDeskPet(event, seq: seq)
             switch event["type"].string {
-            case "turn/start", "turn/end", "agent/inbox/spliced":
+            case "agent/inbox/spliced":
+                app.deskPetCreation.observeAdmissions(event["data"]["inserted"].array, sessionId: sessionId)
+                app.deskPetCreation.inspect(self, in: app)
+            case "user/message":
+                app.deskPetCreation.observeAdmissions([event["data"]], sessionId: sessionId)
+                app.deskPetCreation.inspect(self, in: app)
+            case "turn/start", "turn/end":
                 app.deskPetCreation.inspect(self, in: app)
             default: break
             }
