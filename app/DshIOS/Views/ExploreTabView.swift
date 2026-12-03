@@ -13,6 +13,7 @@ struct ExploreTabView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.openSession) private var openSession
     @Binding var path: [Route]
+    var onReviseDeskPet: ((StoredDeskPet.CreationOrigin) -> Void)?
     @State private var phoneControl = PhoneControlService()
     @State private var watch = WatchPairing.current
     @State private var miniApps = MiniAppStore.shared
@@ -127,7 +128,7 @@ struct ExploreTabView: View {
                 case .shortcuts: ShortcutsGuidePage()
                 case .share: ShareAppPage()
                 case .settings: SettingsView(pushed: true).settingsStyle()
-                case .deskPet: DeskPetSettingsPage()
+                case .deskPet: DeskPetSettingsPage(onRevise: onReviseDeskPet)
                 }
             }
             // The rows say whether iCTRL runs and whether the watch has the app; both change while

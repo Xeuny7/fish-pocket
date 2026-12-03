@@ -598,7 +598,10 @@ struct MainView: View {
         }
         .sheet(item: $whatsNew) { WhatsNewSheet(release: $0) }
         .sheet(item: Binding(get: { DeskPetLibrary.shared.preview }, set: { DeskPetLibrary.shared.preview = $0 })) { pet in
-            SheetStack { DeskPetPreview(pet: pet) }
+            SheetStack { DeskPetPreview(pet: pet, onRevise: reviseDeskPet) }.sheetNotices()
+        }
+        .sheet(item: Binding(get: { DeskPetLibrary.shared.importPreview }, set: { DeskPetLibrary.shared.importPreview = $0 })) { preview in
+            SheetStack { DeskPetImportPreview(preview: preview) }.sheetNotices()
         }
         .modifier(ShellDialogs())
         .overlay { ShellNotices() }
@@ -873,6 +876,17 @@ struct MainView: View {
         setDrawer(false)
     }
 
+    private func reviseDeskPet(_ origin: StoredDeskPet.CreationOrigin) {
+        guard app.sessions[origin.sessionId] != nil else {
+            app.showToast(String(localized: "原会话已不可用。可从桌宠设置重新创建。"), tone: .warning)
+            return
+        }
+        app.deskPetCreation.revise(origin)
+        DeskPetLibrary.shared.preview = nil
+        app.pendingFocus.insert(origin.sessionId)
+        open(session: origin.sessionId)
+    }
+
     /// 插件, from the sidebar or the store shortcut.
     private func openPlugins() {
         setDrawer(false)
@@ -914,7 +928,8 @@ struct MainView: View {
             openSignIn: { sheet = .signIn },
             searchRequest: searchRequest,
             openInWindow: supportsMultipleWindows ? { openWindow(id: DshIOSApp.window, value: SessionWindow(session: $0)) } : nil,
-            style: style
+            style: style,
+            onReviseDeskPet: reviseDeskPet
         )
     }
 
@@ -938,7 +953,7 @@ struct MainView: View {
             }
             .badge(badges.botPending)
             Tab(value: HomeTab.explore) {
-                ExploreTabView(path: $explorePath).tabBarEdgeForNotices()
+                ExploreTabView(path: $explorePath, onReviseDeskPet: reviseDeskPet).tabBarEdgeForNotices()
             } label: {
                 tabLabel(Text("探索"), "square.grid.2x2")
             }
@@ -968,7 +983,7 @@ struct MainView: View {
                 .tabItem { tabLabel(Text(verbatim: "Bot"), "fp.bot", custom: true) }
                 .tag(HomeTab.bot)
                 .badge(badges.botPending)
-            ExploreTabView(path: $explorePath)
+            ExploreTabView(path: $explorePath, onReviseDeskPet: reviseDeskPet)
                 .tabBarEdgeForNotices()
                 .tabItem { tabLabel(Text("探索"), "square.grid.2x2") }
                 .tag(HomeTab.explore)

@@ -196,7 +196,7 @@ final class ComposerModel {
     private(set) var deskPetInputRevision = 0
 
     func recordDeskPetInput() {
-        if UserDefaults.standard.bool(forKey: PetDefaults.enabled) { deskPetInputRevision &+= 1 }
+        if PetDefaults.isEnabled { deskPetInputRevision &+= 1 }
     }
     @ObservationIgnored private var hardwareStroke: (key: KuroCatKey, time: ContinuousClock.Instant)?
 
@@ -549,7 +549,7 @@ final class ComposerModel {
             }
             app.bubbleRises()
         }
-        session?.clearDeskPetCompletion()
+        if PetDefaults.isEnabled { session?.clearDeskPetCompletion() }
         pending.append(submission)
         // Sending the restored text consumes the failures it held.
         if restoredText != nil { failedDrafts.removeAll(); restoredText = nil; restoredQuotes = [] }
@@ -565,8 +565,12 @@ final class ComposerModel {
                 guard let session else { throw CancellationError() }
                 var content = try Self.content(for: sent)
                 if !trimmed.isEmpty { content.append(["type": "text", "text": .string(trimmed)]) }
-                try await app.deskPetCreation.sendPrompt(content: content, steer: steer, requestId: requestId,
-                                                         session: session, in: app)
+                if app.deskPetCreation.contains(sessionId) {
+                    try await app.deskPetCreation.sendPrompt(content: content, steer: steer, requestId: requestId,
+                                                             session: session, in: app)
+                } else {
+                    try await session.prompt(content: content, steer: steer, requestId: requestId)
+                }
                 ShareSuggestions.didSend(in: sessionId, app: app)
                 mentions = [:]
                 // The Host has the bytes now: the private copies are done with.

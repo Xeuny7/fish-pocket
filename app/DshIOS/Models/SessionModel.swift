@@ -27,8 +27,10 @@ final class SessionModel {
     private var replyInbox: [String: [JSON]] = [:]
 
     var hasDeskPetCreationWork: Bool {
-        running || replyInbox.values.contains { !$0.isEmpty }
+        timeline.running || replyInbox.values.contains { !$0.isEmpty }
     }
+
+    var deskPetCreationTurns: [Int: TurnInfo] { timeline.turnInfo }
 
     var deskPetWorking: Bool {
         running || composer.hasUnacknowledgedPrompt || replyInbox.values.contains { lane in
@@ -184,7 +186,7 @@ final class SessionModel {
             refold(running: app.sessions[sessionId]?.running ?? false)
             cursor = frame["cursor"].int ?? -1
             deskPetLiveAfter = cursor
-            clearDeskPetCompletion()
+            if PetDefaults.isEnabled { clearDeskPetCompletion() }
             let values = frame["projections"]["values"]
             let inbox = values["inbox"]
             replyInbox = ["next-turn": inbox["next-turn"].array, "next-step": inbox["next-step"].array]
@@ -195,8 +197,11 @@ final class SessionModel {
             publishTimeline()
             loaded = true
             error = nil
-            app.deskPetCreation.observeAdmissions(in: events, inbox: inbox, sessionId: sessionId)
-            app.deskPetCreation.inspect(self, in: app)
+            if app.deskPetCreation.contains(sessionId) {
+                app.deskPetCreation.observeAdmissions(in: events, inbox: inbox, sessionId: sessionId)
+                app.deskPetCreation.observeRevisionMessages(events, sessionId: sessionId)
+                app.deskPetCreation.inspect(self, in: app)
+            }
         case "event":
             let event = frame["event"]
             guard let seq = event["seq"].int, seq > cursor else { return }
@@ -204,18 +209,8 @@ final class SessionModel {
             composer.observe(event)
             events.append(event)
             if timeline.apply(event) { publishTimeline() } else { publishTimelineState() }
-            updateDeskPet(event, seq: seq)
-            switch event["type"].string {
-            case "agent/inbox/spliced":
-                app.deskPetCreation.observeAdmissions(event["data"]["inserted"].array, sessionId: sessionId)
-                app.deskPetCreation.inspect(self, in: app)
-            case "user/message":
-                app.deskPetCreation.observeAdmissions([event["data"]], sessionId: sessionId)
-                app.deskPetCreation.inspect(self, in: app)
-            case "turn/start", "turn/end":
-                app.deskPetCreation.inspect(self, in: app)
-            default: break
-            }
+            updateReplyInboxAndDeskPet(event, seq: seq)
+            if app.deskPetCreation.contains(sessionId) { inspectDeskPetCreation(event) }
             // Live only: recording what the agent does in other apps starts and stops with its turn.
             if subagentAddress == nil {
                 PhoneRecorder.shared.observe(event, session: sessionId, request: items.lastUserText)
@@ -260,7 +255,7 @@ final class SessionModel {
         }
     }
 
-    private func updateDeskPet(_ event: JSON, seq: Int) {
+    private func updateReplyInboxAndDeskPet(_ event: JSON, seq: Int) {
         let data = event["data"]
         switch event["type"].string {
         case "agent/inbox/spliced":
@@ -272,26 +267,47 @@ final class SessionModel {
             messages.replaceSubrange(start..<(start + count), with: inserted)
             replyInbox[lane] = messages
             composer.acknowledgeQueuedPrompts(inserted)
-            if deskPetWorking { clearDeskPetCompletion() }
+            if PetDefaults.isEnabled, deskPetWorking { clearDeskPetCompletion() }
         case "turn/start":
-            clearDeskPetCompletion()
+            if PetDefaults.isEnabled { clearDeskPetCompletion() }
         case "turn/end":
             // Publish the terminal status even when there is no assistant row to update.
             if turnInfo != timeline.turnInfo { turnInfo = timeline.turnInfo }
             // The durable end is authoritative even if an assistant-stream end arrives later.
             resetLive()
             publishTimelineState()
-            deskPetCompletion = data["reason"]["kind"].string == "completed" && !deskPetWorking ? seq : nil
+            if PetDefaults.isEnabled {
+                deskPetCompletion = data["reason"]["kind"].string == "completed" && !deskPetWorking ? seq : nil
+            }
         default:
             break
         }
+    }
+
+    private func inspectDeskPetCreation(_ event: JSON) {
+        let data = event["data"]
+        switch event["type"].string {
+        case "agent/inbox/spliced":
+            let inserted = data["inserted"].array
+            app.deskPetCreation.observeAdmissions(inserted, sessionId: sessionId)
+        case "user/message":
+            app.deskPetCreation.observeAdmissions([data], sessionId: sessionId)
+            if event["surfaceOp"].isNull || event["surfaceOp"].string == "append" {
+                app.deskPetCreation.observeRevisionMessage(data, turn: timeline.activeTurn, sessionId: sessionId)
+            }
+        case "turn/start", "turn/end":
+            break
+        default:
+            return
+        }
+        app.deskPetCreation.inspect(self, in: app)
     }
 
     /// Live assistant output between attempt start and its durable `assistant/message`.
     private func applyStream(_ frame: JSON) {
         switch frame["type"].string {
         case "start":
-            clearDeskPetCompletion()
+            if PetDefaults.isEnabled { clearDeskPetCompletion() }
             resetLive()
             liveAttempt = frame["attemptId"].string
             running = true
@@ -569,9 +585,16 @@ final class SessionModel {
     }
 
     /// 继续生成: a prompt with no content, which the Host records as a retry of that turn.
-    func continueGeneration() async {
+    func continueGeneration(after seq: Int) async {
+        guard canContinue(after: seq) else { return }
+        let requestId = UUID().uuidString.lowercased()
         do {
-            try await prompt(content: [], steer: false, requestId: UUID().uuidString.lowercased())
+            if app.deskPetCreation.isContinuation(after: seq, in: self) {
+                // The Host gives empty retries a durable user/message with the same request ID.
+                try await app.deskPetCreation.sendPrompt(content: [], steer: false, requestId: requestId, session: self, in: app)
+            } else {
+                try await prompt(content: [], steer: false, requestId: requestId)
+            }
         } catch {
             self.error = error.localizedDescription
         }

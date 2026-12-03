@@ -4,9 +4,11 @@ import UniformTypeIdentifiers
 struct DeskPetGallery: View {
     @Binding var style: String
     @Binding var enabled: Bool
+    var onRevise: ((StoredDeskPet.CreationOrigin) -> Void)?
     @Environment(AppModel.self) private var app
     @State private var renameTarget: StoredDeskPet?
-    @State private var deleteTarget: DeskPetStyle?
+    @State private var previewTarget: StoredDeskPet?
+    @State private var deleteTarget: StoredDeskPet?
     @State private var name = ""
     @State private var exporting = false
     @State private var document: PetExport?
@@ -33,7 +35,15 @@ struct DeskPetGallery: View {
                 catch { report(error) }
             }
         } message: { option in
-            option.title
+            Text(verbatim: option.name)
+        }
+        .sheet(item: $previewTarget) { pet in
+            SheetStack {
+                DeskPetPreview(pet: pet) { origin in
+                    previewTarget = nil
+                    onRevise?(origin)
+                }
+            }.sheetNotices()
         }
         .fileExporter(isPresented: $exporting, document: document, contentType: document?.type ?? .png, defaultFilename: filename) { result in
             if case .failure(let error) = result { report(error) }
@@ -70,12 +80,11 @@ struct DeskPetGallery: View {
                 .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(selected ? Palette.link : Palette.stroke) }
             }
             .buttonStyle(.plain)
-            .contextMenu { actions(option) }
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityAction(named: Text("删除")) { deleteTarget = option }
             .accessibilityActions {
                 if case .custom(let pet) = option {
                     Button("重命名") { beginRename(pet) }
+                    Button("删除") { deleteTarget = pet }
                 }
             }
             HStack(spacing: 4) {
@@ -83,29 +92,30 @@ struct DeskPetGallery: View {
                     WorkshopAuthor(credit: credit)
                 }
                 Spacer(minLength: 0)
-                Menu { actions(option) } label: {
-                    Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44)
+                if case .custom(let pet) = option {
+                    Menu { actions(pet) } label: {
+                        Image(systemName: "ellipsis.circle").frame(minWidth: 44, minHeight: 44)
+                    }
+                    .accessibilityLabel(Text("管理宠物"))
                 }
-                .accessibilityLabel(Text("管理宠物"))
             }
         }
     }
 
-    @ViewBuilder private func actions(_ option: DeskPetStyle) -> some View {
-        if case .custom(let pet) = option {
-            Button { beginRename(pet) } label: { Label("重命名", systemImage: "pencil") }
-            if pet.workshop == nil {
-                Button {
-                    do {
-                        let (data, type) = try library.export(pet)
-                        document = PetExport(data: data, type: type)
-                        filename = pet.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
-                        exporting = true
-                    } catch { report(error) }
-                } label: { Label("导出宠物", systemImage: "square.and.arrow.up") }
-            }
+    @ViewBuilder private func actions(_ pet: StoredDeskPet) -> some View {
+        Button { previewTarget = pet } label: { Label("预览宠物", systemImage: "eye") }
+        Button { beginRename(pet) } label: { Label("重命名", systemImage: "pencil") }
+        if pet.workshop == nil {
+            Button {
+                do {
+                    let (data, type) = try library.export(pet)
+                    document = PetExport(data: data, type: type)
+                    filename = pet.name.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: "\\", with: "-")
+                    exporting = true
+                } catch { report(error) }
+            } label: { Label("导出宠物", systemImage: "square.and.arrow.up") }
         }
-        Button(role: .destructive) { deleteTarget = option } label: { Label("删除", systemImage: "trash") }
+        Button(role: .destructive) { deleteTarget = pet } label: { Label("删除", systemImage: "trash") }
     }
 
     private func beginRename(_ pet: StoredDeskPet) { name = pet.name; renameTarget = pet }
@@ -120,7 +130,7 @@ struct DeskPetGallery: View {
 }
 
 private struct PetExport: FileDocument {
-    static let readableContentTypes: [UTType] = [.png, .jpeg, .gif, .webP]
+    static let readableContentTypes: [UTType] = [.png, .jpeg, .gif, .webP, KuroWorkshop.Kind.cat.type]
     let data: Data
     let type: UTType
 
@@ -135,6 +145,7 @@ private struct PetExport: FileDocument {
 
 struct DeskPetPreview: View {
     let pet: StoredDeskPet
+    var onRevise: ((StoredDeskPet.CreationOrigin) -> Void)?
     @Environment(\.dismiss) private var dismiss
     @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
     @AppStorage(PetDefaults.enabled) private var enabled = false
@@ -153,6 +164,10 @@ struct DeskPetPreview: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                if let origin = pet.creation, let onRevise {
+                    Button("继续修改") { onRevise(origin) }
+                        .buttonStyle(.bordered)
+                }
             }
             .frame(maxWidth: .infinity)
             .padding(20)
@@ -160,5 +175,55 @@ struct DeskPetPreview: View {
         .featurePage()
         .navigationTitle("预览宠物")
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+struct DeskPetImportPreview: View {
+    let preview: DeskPetLibrary.ImportPreview
+    @Environment(AppModel.self) private var app
+    @Environment(\.dismiss) private var dismiss
+    @State private var activity = PetActivity.resting
+    @State private var animation = 0
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 16) {
+                KuroWorkshopScene(skin: skin, keyboard: preview.keyboard, activity: activity.workshopName)
+                    .id(animation)
+                    .frame(maxWidth: 280)
+                    .frame(height: 220)
+                    .accessibilityHidden(true)
+                Text(verbatim: preview.asset.credit.title).font(.headline)
+                if !preview.asset.isGenerated { WorkshopAuthor(credit: preview.asset.credit) }
+                Button("播放动作") {
+                    activity = .celebrating
+                    animation += 1
+                }
+                .buttonStyle(.bordered)
+                Button("安装并使用") {
+                    do {
+                        try DeskPetLibrary.shared.install(preview)
+                        dismiss()
+                        app.showToast(String(localized: "已安装工坊素材"), tone: .success)
+                    } catch {
+                        app.showToast(error.localizedDescription, tone: .warning)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(20)
+        }
+        .featurePage()
+        .navigationTitle("预览")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .cancellationAction) { Button("取消") { dismiss() } }
+        }
+    }
+
+    private var skin: String? {
+        guard preview.asset.kind == .cat else { return nil }
+        return String(data: preview.asset.data, encoding: .utf8)
     }
 }

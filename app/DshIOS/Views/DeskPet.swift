@@ -66,7 +66,7 @@ enum DeskPetStyle: Equatable {
     var usesKuroCat: Bool {
         switch self {
         case .kuroCat: true
-        case .custom(let pet): pet.workshop != nil
+        case .custom(let pet): pet.hasSkin
         }
     }
 
@@ -106,7 +106,7 @@ enum DeskPetStyle: Equatable {
                 KuroCatSprite(activity: activity, stroke: stroke).transition(.identity)
             }
         case .custom(let pet):
-            if pet.workshop != nil, let skin = DeskPetLibrary.shared.skinJSON(for: pet) {
+            if pet.hasSkin, let skin = DeskPetLibrary.shared.skinJSON(for: pet) {
                 KuroWorkshopScene(skin: skin, keyboard: DeskPetLibrary.shared.keyboard,
                                   activity: activity.workshopName, stroke: stroke, dragPosition: dragPosition)
                     .id(pet.id).transition(.identity)
@@ -144,6 +144,7 @@ enum PetDefaults {
     static let enabled = "dsh.deskPet.enabled"
     static let standby = "dsh.deskPet.standby"
     static let initialStyle = "kuroCat"
+    static var isEnabled: Bool { UserDefaults.standard.bool(forKey: enabled) }
     @MainActor
     static var kuroCatSelected: Bool {
         let selected = UserDefaults.standard.string(forKey: style) ?? initialStyle
@@ -152,7 +153,7 @@ enum PetDefaults {
 
     @MainActor
     static var kuroCatEnabled: Bool {
-        UserDefaults.standard.bool(forKey: enabled) && kuroCatSelected
+        isEnabled && kuroCatSelected
     }
     static let size = "dsh.deskPet.size"
     static let x = "dsh.deskPet.x"
@@ -287,17 +288,10 @@ private struct ActiveDeskPet: View {
         }
     }
 
-    private var pendingRoomRelays: [RoomRelay] {
-        roomRelays.filter { relay in
-            guard relay.range != nil, !relay.call.isError else { return false }
-            let book = app.botTeam.relayRows[relay.call.id]
-            return book == nil || book?["active"].bool == true
-        }
-    }
-
     private var working: Bool {
-        model.deskPetWorking || !pendingRoomRelays.isEmpty || roomRelays.contains { relay in
-            !relay.settled && app.botTeam.round(relay.call.id) != nil
+        model.deskPetWorking || roomRelays.contains { relay in
+            if let rows = app.botTeam.relayRows[relay.call.id] { return rows["active"].bool == true }
+            return !relay.settled && app.botTeam.round(relay.call.id) != nil
         }
     }
 
@@ -384,17 +378,6 @@ private struct ActiveDeskPet: View {
             }
         }
         .coordinateSpace(name: canvas)
-        .task(id: pendingRoomRelays.map { $0.call.id }) {
-            while !Task.isCancelled {
-                let pending = pendingRoomRelays
-                guard !pending.isEmpty else { return }
-                for relay in pending {
-                    guard !Task.isCancelled else { return }
-                    await app.botTeam.loadRows(of: relay, roomId: model.sessionId)
-                }
-                try? await Task.sleep(for: .seconds(1))
-            }
-        }
         .task(id: celebrationCandidate) {
             guard let seq = celebrationCandidate else { return }
             // Allow a queued prompt or approval arriving with the turn end to take precedence.
@@ -416,14 +399,14 @@ private struct ActiveDeskPet: View {
 }
 
 struct DeskPetSettingsPage: View {
-    private let onCreate: (() -> Void)?
+    var onCreate: (() -> Void)?
+    var onRevise: ((StoredDeskPet.CreationOrigin) -> Void)?
     @Environment(AppModel.self) private var app
-
-    init(onCreate: (() -> Void)? = nil) {
-        self.onCreate = onCreate
-    }
     @State private var choosingFile = false
     @State private var importing = false
+    @State private var importPreview: DeskPetLibrary.ImportPreview?
+    @State private var pastingLink = false
+    @State private var workLink = ""
     @AppStorage(PetDefaults.standby) private var standbyEnabled = true
     @AppStorage(PetDefaults.enabled) private var enabled = false
     @AppStorage(PetDefaults.style) private var style = PetDefaults.initialStyle
@@ -441,20 +424,17 @@ struct DeskPetSettingsPage: View {
             }
             .groupedRow()
             Section("桌宠外观") {
-                if DeskPetLibrary.shared.styles.isEmpty {
-                    Text("还没有桌宠，可从工坊下载或导入。")
-                        .foregroundStyle(Palette.secondary)
-                } else {
-                    DeskPetGallery(style: $style, enabled: $enabled)
-                }
+                DeskPetGallery(style: $style, enabled: $enabled, onRevise: onRevise)
             }
             .groupedRow()
             Section {
-                NavigationLink {
-                    KuroWorkshopView()
+                Button {
+                    workLink = ""
+                    pastingLink = true
                 } label: {
-                    actionLabel("KuroCat 工坊", icon: "paintpalette")
+                    actionLabel("从作品链接安装", icon: "link", enabled: !importing)
                 }
+                .disabled(importing)
                 Button { choosingFile = true } label: {
                     actionLabel("导入宠物", icon: "square.and.arrow.down", enabled: !importing)
                 }
@@ -468,6 +448,25 @@ struct DeskPetSettingsPage: View {
                 .disabled(app.workspaces.isEmpty)
             }
             .groupedRow()
+            Section {
+                Link("KuroCat 官网", destination: KuroWorkshop.fromApp(KuroWorkshop.homepage))
+                Link("KuroCat 工坊", destination: KuroWorkshop.fromApp(WorkshopCredit.site))
+                Link("KuroCat GitHub", destination: KuroWorkshop.repository)
+            }
+            .groupedRow()
+            if let keyboard = DeskPetLibrary.shared.keyboard {
+                Section("键盘主题") {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: keyboard.credit.title)
+                        WorkshopAuthor(credit: keyboard.credit)
+                    }
+                    Button("恢复默认键盘") {
+                        do { try DeskPetLibrary.shared.selectKeyboard(nil) }
+                        catch { app.showToast(error.localizedDescription, tone: .warning) }
+                    }
+                }
+                .groupedRow()
+            }
             Section {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("大小")
@@ -497,17 +496,49 @@ struct DeskPetSettingsPage: View {
         .inkTint()
         .navigationTitle("桌宠")
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $choosingFile, allowedContentTypes: DeskPetLibrary.importTypes) { result in
-            importing = true
-            Task {
-                defer { importing = false }
-                do {
-                    try await DeskPetLibrary.shared.importFile(result.get())
+        .alert("从作品链接安装", isPresented: $pastingLink) {
+            TextField("工坊作品链接", text: $workLink)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .keyboardType(.URL)
+            Button("取消", role: .cancel) {}
+            Button("预览") {
+                let link = workLink
+                runImport {
+                    let asset = try await KuroWorkshop.asset(from: link)
+                    let library = DeskPetLibrary.shared
+                    importPreview = try await library.prepareImport(asset)
+                }
+            }
+            .disabled(workLink.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        }
+        .fileImporter(isPresented: $choosingFile, allowedContentTypes: DeskPetLibrary.importTypes + KuroWorkshop.importTypes) { result in
+            runImport {
+                let file = try result.get()
+                if KuroWorkshop.Kind(rawValue: file.pathExtension.lowercased()) != nil {
+                    let asset = try await KuroWorkshop.asset(at: file)
+                    importPreview = try await DeskPetLibrary.shared.prepareImport(asset)
+                } else {
+                    try await DeskPetLibrary.shared.importFile(file)
                     app.showToast(String(localized: "宠物已加入桌宠外观"))
-                } catch {
-                    if (error as NSError).code != NSUserCancelledError {
-                        app.showToast(error.localizedDescription, tone: .warning)
-                    }
+                }
+            }
+        }
+        .sheet(item: $importPreview) { preview in
+            SheetStack { DeskPetImportPreview(preview: preview) }.sheetNotices()
+        }
+    }
+
+    private func runImport(_ operation: @escaping @MainActor () async throws -> Void) {
+        guard !importing else { return }
+        importing = true
+        Task {
+            defer { importing = false }
+            do { try await operation() }
+            catch is CancellationError { }
+            catch {
+                if (error as NSError).code != NSUserCancelledError {
+                    app.showToast(error.localizedDescription, tone: .warning)
                 }
             }
         }
@@ -530,13 +561,13 @@ private struct CustomDeskPet: View {
         Color.clear.overlay {
             if let image {
                 let breathing = standby && !reduceMotion
-                TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !breathing)) { tick in
+                TimelineView(.animation(minimumInterval: 1.0 / 8, paused: !breathing)) { tick in
                     let breath = breathing ? 0.98 + 0.02 * cos(tick.date.timeIntervalSinceReferenceDate * 2) : 1
                     Picture(image: image, contentMode: .fit).scaleEffect(x: 1, y: CGFloat(breath), anchor: .bottom)
                 }
             }
         }
-        .task(id: pet.id) {
+        .task(id: pet.imageRevision ?? pet.id) {
             let url = DeskPetLibrary.shared.imageURL(for: pet)
             let preview = thumbnail
             let picture = await Task.detached(priority: .userInitiated) {
@@ -554,9 +585,10 @@ private struct PetAtlas: View {
     let start: Date
     let repeats: Bool
     var key: KuroCatKey? = nil
+    var refreshRate = PetAtlas.framesPerSecond
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / Self.framesPerSecond)) { tick in
+        TimelineView(.animation(minimumInterval: 1 / refreshRate)) { tick in
             let elapsed = max(0, tick.date.timeIntervalSince(start)) * Self.framesPerSecond
             let phase = repeats ? elapsed.truncatingRemainder(dividingBy: Double(frameCount)) : elapsed
             let frame = Int(min(Double(frameCount - 1), phase))
@@ -742,6 +774,6 @@ private struct KuroCatActivity: View {
 
     var body: some View {
         PetAtlas(asset: "DeskKuroCat-\(motion.rawValue)", frameCount: motion.frameCount,
-                 start: start, repeats: true)
+                 start: start, repeats: true, refreshRate: activity == .standby ? 8 : PetAtlas.framesPerSecond)
     }
 }
